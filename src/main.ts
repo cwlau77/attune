@@ -14,6 +14,8 @@ import { initToolbar } from "./ui/toolbar";
 import { PinchDiagnostics } from "./ui/diagnostics";
 import { verifyFixture } from "./tracking/calibration/derive";
 import { loadProfile, saveGesture, markSkipped, applyProfile } from "./tracking/calibration/storage";
+import { CalibrationSession } from "./tracking/calibration/session";
+import { CalibrationUI } from "./ui/calibration";
 import { viewToWorld } from "./scene/viewMapping";
 import { STROKE_COLOR, STROKE_EMISSIVE_INTENSITY, CURSOR_RADIUS_SCALE } from "./config";
 
@@ -75,6 +77,21 @@ async function boot(): Promise<void> {
   const handInput = new HandInputSource();
   const strokes = new StrokeManager(sceneCtx.scene);
 
+  const uncalibrated = applyProfile();
+  const calibration = new CalibrationSession();
+  const calibrationUI = new CalibrationUI(() => calibration.skip());
+
+  // AUTO-LAUNCH on exactly one condition: no stored profile at all. That absence IS
+  // first-run detection — there is deliberately no second "hasSeenIntro" flag. Every
+  // other case (a missing gesture, a stale ratioVersion, a corrupt profile) only
+  // OFFERS, via the button's marker below, and never opens a wizard by itself. A
+  // storage bug that tripped the range check every load would otherwise trap the user
+  // in a flow they cannot escape.
+  if (loadProfile() === null) calibration.start();
+  else if (uncalibrated.length > 0) {
+    document.querySelector<HTMLButtonElement>("#calibrate")!.textContent = "Calibrate •";
+  }
+
   // Measurement instrumentation is opt-in via ?diag. It is a development tool: it
   // records every frame into a ring buffer, exposes a window global, and needs a second
   // measureDepth() call per frame. Gated on a URL param rather than import.meta.env.DEV
@@ -106,6 +123,12 @@ async function boot(): Promise<void> {
       return next;
     },
     onResetView: () => sceneCtx.resetView(),
+    onCalibrate: () => {
+      // End any live stroke first. Feeding one hand-lost frame reuses the existing
+      // path rather than making StrokeManager.endActive() public.
+      strokes.update({ tip: worldTip, pinching: false, drawing: false, erasing: false, present: false });
+      calibration.start(uncalibrated.length === 1 ? uncalibrated[0] : undefined);
+    },
   });
 
   initToolbar({
@@ -137,7 +160,9 @@ async function boot(): Promise<void> {
     const r = strokes.currentRadius * CURSOR_RADIUS_SCALE;
     cursor.scale.set(r, r, r);
 
-    strokes.update({ ...input, tip: worldTip });
+    const calibState = calibration.update(landmarks, input, now);
+    calibrationUI.render(calibState);
+    if (!calibration.isActive) strokes.update({ ...input, tip: worldTip });
 
     if (diagnostics && landmarks) {
       // Instrumentation only, and only under ?diag: a second measureDepth() call

@@ -14,6 +14,16 @@
       <canvas id="overlay"></canvas>
       <canvas id="scene"></canvas>
       <div id="error" hidden></div>
+      <div id="calibration" hidden>
+        <div id="calib-panel">
+          <h2 id="calib-title"></h2>
+          <p id="calib-instruction"></p>
+          <div id="calib-progress"><span id="calib-bar"></span></div>
+          <p id="calib-error" hidden></p>
+          <p id="calib-nohand" hidden>No hand detected</p>
+          <button id="calib-skip">Skip for now</button>
+        </div>
+      </div>
       <div id="controls">
         <div class="cluster" id="cluster-tools">
           <span id="swatches"></span>
@@ -26,6 +36,9 @@
         <div class="cluster" id="cluster-view">
           <button id="reset-view">Reset view</button>
           <button id="toggle-debug">Debug: on</button>
+        </div>
+        <div class="cluster" id="cluster-setup">
+          <button id="calibrate">Calibrate</button>
         </div>
       </div>
     </div>

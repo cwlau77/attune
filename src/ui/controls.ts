@@ -3,6 +3,7 @@ export interface ControlHandlers {
   /** Returns the new visibility state so the label can be updated. */
   onToggleDebug(): boolean;
   onResetView(): void;
+  onCalibrate(): void;
 }
 
 export function initControls(handlers: ControlHandlers): void {
@@ -17,4 +18,7 @@ export function initControls(handlers: ControlHandlers): void {
     debugBtn.textContent = `Debug: ${visible ? "on" : "off"}`;
   });
   resetViewBtn.addEventListener("click", () => handlers.onResetView());
+
+  const calibrateBtn = document.querySelector<HTMLButtonElement>("#calibrate")!;
+  calibrateBtn.addEventListener("click", () => handlers.onCalibrate());
 }
