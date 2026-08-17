@@ -7,16 +7,16 @@ import {
   LM_INDEX_MCP,
   LM_PINKY_MCP,
   LM_FINGERTIPS,
-  PINCH_ON,
-  PINCH_OFF,
   PINCH_RELEASE_DELAY_MS,
-  PINCH_RELEASE_HARD,
   PINCH_MEDIAN_WINDOW,
-  FIST_ON,
-  FIST_OFF,
   FIST_MEDIAN_WINDOW,
   LANDMARK_ASPECT,
 } from "../config";
+import { getThresholds } from "./thresholds";
+
+/** Only reachable if a pinch threshold set somehow lacks `hard`. Storage validation
+ *  rejects such entries on load, so this is belt-and-braces, not a code path. */
+const PINCH_RELEASE_HARD_FALLBACK = 0.58;
 
 /** Euclidean distance in isotropic units. See LANDMARK_ASPECT: x and y are normalised
  *  by different frame dimensions, so the x-delta must be scaled or the result depends
@@ -75,19 +75,24 @@ export class PinchDetector {
     const smoothedRatio = median(this.ratioWindow);
     this.smoothed = smoothedRatio;
 
+    const t = getThresholds("pinch");
+    // Pinch always has a hard-release value; the fallback only satisfies the optional
+    // type and can never be reached with a well-formed store entry.
+    const hard = t.hard ?? PINCH_RELEASE_HARD_FALLBACK;
+
     if (!this.pinching) {
-      if (smoothedRatio < PINCH_ON) {
+      if (smoothedRatio < t.on) {
         this.pinching = true;
         this.releaseSince = null;
       }
       return this.pinching;
     }
 
-    if (smoothedRatio > PINCH_RELEASE_HARD) {
+    if (smoothedRatio > hard) {
       // Unambiguously open — a deliberate release, not a blur spike. Stop at once.
       this.pinching = false;
       this.releaseSince = null;
-    } else if (smoothedRatio > PINCH_OFF) {
+    } else if (smoothedRatio > t.off) {
       // Motion blur can spike the ratio for a frame or two; only release if it stays high.
       if (this.releaseSince === null) this.releaseSince = nowMs;
       else if (nowMs - this.releaseSince >= PINCH_RELEASE_DELAY_MS) {
@@ -143,8 +148,9 @@ export class FistDetector {
     const ratio = median(this.ratioWindow);
     this.smoothed = ratio;
 
-    if (!this.closed && ratio < FIST_ON) this.closed = true;
-    else if (this.closed && ratio > FIST_OFF) this.closed = false;
+    const t = getThresholds("fist");
+    if (!this.closed && ratio < t.on) this.closed = true;
+    else if (this.closed && ratio > t.off) this.closed = false;
     return this.closed;
   }
 }
