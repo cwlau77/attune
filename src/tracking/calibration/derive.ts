@@ -93,6 +93,16 @@ export function validate(
   if (!Number.isFinite(d.closedP50) || !Number.isFinite(d.openP50)) return "presence";
   if (d.closedP95 > d.closedP50 * MAX_SPREAD) return "unsteady";
   if (!(d.openP50 > d.closedP50 * MIN_SEPARATION)) return "separation";
+  // verifyFixture() checks this on all four recorded hands; a real capture must clear it
+  // too, and this is the direction that matters. `on` is derived from the open pose's p5
+  // — a robust statistic — but the operative constraint is the open pose's WORST case,
+  // and a short static capture's p5 sits much closer to its median than the 8392-sample
+  // drawing-motion distributions the margins were settled against. The derived `on`
+  // therefore runs systematically hotter than the fixture predicts. An `on` derived too
+  // LOW fails to fire, times out and rolls back — caught. An `on` derived too HIGH fires
+  // instantly on a resting hand and gets persisted, leaving the user drawing spurious
+  // strokes forever, where the shipped default would not have.
+  if (!(t.on < d.openMin)) return "separation";
   if (!(t.off > t.on)) return "separation";
   if (t.hard !== undefined && !(t.hard > t.off)) return "separation";
   return null;

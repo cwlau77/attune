@@ -8,6 +8,7 @@ import {
   LM_PINKY_MCP,
   LM_FINGERTIPS,
   PINCH_RELEASE_DELAY_MS,
+  PINCH_RELEASE_HARD,
   PINCH_MEDIAN_WINDOW,
   FIST_MEDIAN_WINDOW,
   LANDMARK_ASPECT,
@@ -15,8 +16,10 @@ import {
 import { getThresholds } from "./thresholds";
 
 /** Only reachable if a pinch threshold set somehow lacks `hard`. Storage validation
- *  rejects such entries on load, so this is belt-and-braces, not a code path. */
-const PINCH_RELEASE_HARD_FALLBACK = 0.58;
+ *  rejects such entries on load, so this is belt-and-braces, not a code path. It is the
+ *  shipped default itself rather than a copy of its value — a literal here would silently
+ *  drift the moment config.ts's ten-round-measured constant is retuned. */
+const PINCH_RELEASE_HARD_FALLBACK = PINCH_RELEASE_HARD;
 
 /** Euclidean distance in isotropic units. See LANDMARK_ASPECT: x and y are normalised
  *  by different frame dimensions, so the x-delta must be scaled or the result depends

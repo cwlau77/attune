@@ -13,7 +13,15 @@ import { initControls } from "./ui/controls";
 import { initToolbar } from "./ui/toolbar";
 import { PinchDiagnostics } from "./ui/diagnostics";
 import { verifyFixture } from "./tracking/calibration/derive";
-import { loadProfile, saveGesture, markSkipped, applyProfile } from "./tracking/calibration/storage";
+import {
+  loadProfile,
+  saveGesture,
+  markSkipped,
+  applyProfile,
+  uncalibratedGestures,
+  hasStoredProfile,
+  isStorageReadable,
+} from "./tracking/calibration/storage";
 import { CalibrationSession } from "./tracking/calibration/session";
 import { CalibrationUI } from "./ui/calibration";
 import { viewToWorld } from "./scene/viewMapping";
@@ -77,20 +85,48 @@ async function boot(): Promise<void> {
   const handInput = new HandInputSource();
   const strokes = new StrokeManager(sceneCtx.scene);
 
-  const uncalibrated = applyProfile();
+  let uncalibrated = applyProfile();
   const calibration = new CalibrationSession();
-  const calibrationUI = new CalibrationUI(() => calibration.skip());
+  const calibrateBtn = document.querySelector<HTMLButtonElement>("#calibrate");
 
-  // AUTO-LAUNCH on exactly one condition: no stored profile at all. That absence IS
-  // first-run detection — there is deliberately no second "hasSeenIntro" flag. Every
-  // other case (a missing gesture, a stale ratioVersion, a corrupt profile) only
-  // OFFERS, via the button's marker below, and never opens a wizard by itself. A
-  // storage bug that tripped the range check every load would otherwise trap the user
-  // in a flow they cannot escape.
-  if (loadProfile() === null) calibration.start();
-  else if (uncalibrated.length > 0) {
-    document.querySelector<HTMLButtonElement>("#calibrate")!.textContent = "Calibrate •";
+  /**
+   * Recomputes the OFFER — the passive marker on the Calibrate button, which never opens
+   * anything by itself. Run at boot and again whenever a session ends: a targeted run
+   * that completes must drop the marker, or the button keeps relaunching the same
+   * single-gesture flow forever.
+   *
+   * Read-only on purpose (uncalibratedGestures, not applyProfile): with storage blocked
+   * the thresholds just derived are live in memory and unpersistable, and re-applying
+   * would reset them to defaults.
+   */
+  function refreshCalibrationOffer(): void {
+    uncalibrated = uncalibratedGestures();
+    const profile = loadProfile();
+    // A bare skip record gets no marker — spec §4.6: skipped at the intro means defaults,
+    // no auto-launch AND no offer. `uncalibrated.length > 0` alone is true after a skip.
+    const offer = profile !== null && profile.skipped !== true && uncalibrated.length > 0;
+    if (calibrateBtn) calibrateBtn.textContent = offer ? "Calibrate •" : "Calibrate";
   }
+
+  // The frame that ENDS calibration must not draw: the gesture that completed the flow is
+  // still being held, so a fist finishing the erase try-it would reach StrokeManager as
+  // erasing:true and delete whatever stroke happened to be near the cursor.
+  let suppressDraw = false;
+  const calibrationUI = new CalibrationUI(() => {
+    calibration.skip();
+    refreshCalibrationOffer();
+    suppressDraw = true;
+  });
+
+  // AUTO-LAUNCH on exactly one condition: the key is absent. That absence IS first-run
+  // detection — there is deliberately no second "hasSeenIntro" flag. Every other case (a
+  // missing gesture, a stale ratioVersion, a corrupt profile) only OFFERS, via the marker
+  // above, and never opens a wizard by itself: a storage bug that tripped the range check
+  // every load would otherwise trap the user in a flow they cannot escape. Unreadable
+  // storage does not auto-launch either — markSkipped()'s write is swallowed too, so the
+  // wizard would return on every single load with no way to suppress it.
+  if (!hasStoredProfile() && isStorageReadable()) calibration.start();
+  else refreshCalibrationOffer();
 
   // Measurement instrumentation is opt-in via ?diag. It is a development tool: it
   // records every frame into a ring buffer, exposes a window global, and needs a second
@@ -160,9 +196,17 @@ async function boot(): Promise<void> {
     const r = strokes.currentRadius * CURSOR_RADIUS_SCALE;
     cursor.scale.set(r, r, r);
 
+    const wasCalibrating = calibration.isActive;
     const calibState = calibration.update(landmarks, input, now);
     calibrationUI.render(calibState);
-    if (!calibration.isActive) strokes.update({ ...input, tip: worldTip });
+    if (wasCalibrating && !calibration.isActive) {
+      refreshCalibrationOffer();
+      suppressDraw = true;
+    }
+    if (!calibration.isActive) {
+      if (suppressDraw) suppressDraw = false;
+      else strokes.update({ ...input, tip: worldTip });
+    }
 
     if (diagnostics && landmarks) {
       // Instrumentation only, and only under ?diag: a second measureDepth() call

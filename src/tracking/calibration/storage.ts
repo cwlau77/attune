@@ -67,6 +67,38 @@ export function loadProfile(): StoredProfile | null {
   }
 }
 
+/**
+ * True when the storage key EXISTS, whatever its contents.
+ *
+ * Deliberately NOT `loadProfile() !== null`. Spec §4.6 auto-launches on exactly ONE
+ * condition — the key is absent — so a corrupt or stale entry must fall back to defaults
+ * with no wizard. Gating auto-launch on `loadProfile()` traps a user whose stored profile
+ * trips the range check in a flow they meet on every single load.
+ *
+ * Returns false when reading throws, because a throw says nothing about the key. The
+ * auto-launch gate therefore checks `isStorageReadable()` as well: with storage blocked,
+ * `markSkipped()`'s write is swallowed too, so the wizard would return on every load with
+ * no way to suppress it.
+ */
+export function hasStoredProfile(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** False when localStorage cannot even be read — private browsing, storage disabled.
+ *  Per spec §6 the session then runs in memory and says nothing about it. */
+export function isStorageReadable(): boolean {
+  try {
+    localStorage.getItem(KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function write(profile: StoredProfile): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(profile));
@@ -100,6 +132,19 @@ export function markSkipped(): void {
  * gesture four later means every existing user has no entry for it, and it reports
  * itself instead of silently running someone else's thresholds.
  */
+/**
+ * The same set `applyProfile()` reports, WITHOUT touching the runtime store.
+ *
+ * Used to refresh the Calibrate button's offer marker after a session ends. Re-running
+ * `applyProfile()` there would be wrong: with storage unavailable the just-derived
+ * thresholds are live in memory and unpersistable (§6), and re-applying would reset them
+ * to defaults — silently undoing the calibration the user just completed.
+ */
+export function uncalibratedGestures(): GestureId[] {
+  const profile = loadProfile();
+  return GESTURES.filter((g) => !profile?.gestures[g.id]).map((g) => g.id);
+}
+
 export function applyProfile(): GestureId[] {
   const profile = loadProfile();
   const uncalibrated: GestureId[] = [];
