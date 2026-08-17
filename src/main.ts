@@ -13,6 +13,7 @@ import { initControls } from "./ui/controls";
 import { initToolbar } from "./ui/toolbar";
 import { PinchDiagnostics } from "./ui/diagnostics";
 import { verifyFixture } from "./tracking/calibration/derive";
+import { loadProfile, saveGesture, markSkipped, applyProfile } from "./tracking/calibration/storage";
 import { viewToWorld } from "./scene/viewMapping";
 import { STROKE_COLOR, STROKE_EMISSIVE_INTENSITY, CURSOR_RADIUS_SCALE } from "./config";
 
@@ -87,7 +88,13 @@ async function boot(): Promise<void> {
     console.log(
       '[air-draw] diagnostics: airDrawDiag.sample("right-pinched"), .stats(), .reset()',
     );
-    (window as any).airDrawCalib = { verify: verifyFixture };
+    (window as any).airDrawCalib = {
+      verify: verifyFixture,
+      loadProfile,
+      saveGesture,
+      markSkipped,
+      applyProfile,
+    };
     console.log("[air-draw] calibration: airDrawCalib.verify()");
   }
 
