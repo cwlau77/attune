@@ -4,6 +4,8 @@
  * the rest of the app — wired only from main.ts, never imported by src/scene/.
  */
 
+import { percentile } from "../tracking/percentile";
+
 export interface PinchSample {
   t: number; // performance.now()
   ratio: number; // raw pinch ratio; only finite samples are recorded
@@ -26,12 +28,6 @@ export interface PinchSample {
 
 const MAX_SAMPLES = 20000;
 const FLICKER_GAP_MS = 250;
-
-function percentile(sortedAsc: number[], p: number): number {
-  if (sortedAsc.length === 0) return NaN;
-  const idx = Math.min(sortedAsc.length - 1, Math.max(0, Math.round((p / 100) * (sortedAsc.length - 1))));
-  return sortedAsc[idx];
-}
 
 interface GroupStats {
   hand: string;
