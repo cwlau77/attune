@@ -123,7 +123,7 @@ export class CalibrationSession {
           this.finishHold(g, nowMs);
         }
       }
-      return this.snapshot(g, present, collected / WINDOW_SAMPLES);
+      return this.snapshot(present, collected / WINDOW_SAMPLES);
     }
 
     if (this.phase === "tryIt") {
@@ -149,10 +149,10 @@ export class CalibrationSession {
         this.phase = "hold";
         this.resetWindow();
       }
-      return this.snapshot(g, present, 0);
+      return this.snapshot(present, 0);
     }
 
-    return this.snapshot(g, present, 0);
+    return this.snapshot(present, 0);
   }
 
   private finishHold(g: (typeof GESTURES)[number], nowMs: number): void {
@@ -198,11 +198,8 @@ export class CalibrationSession {
     this.resetWindow();
   }
 
-  private snapshot(
-    g: (typeof GESTURES)[number],
-    handPresent: boolean,
-    progress: number,
-  ): CalibrationState {
+  private snapshot(handPresent: boolean, progress: number): CalibrationState {
+    const g = GESTURES[Math.min(this.index, GESTURES.length - 1)];
     const instruction =
       this.phase === "intro"
         ? "Hold your hand up, open and relaxed, palm toward the camera."
