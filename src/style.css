@@ -142,3 +142,47 @@ body {
   outline: none;
   box-shadow: 0 0 0 2px rgba(14, 13, 18, 0.9), 0 0 0 4px rgba(255, 255, 255, 0.85);
 }
+
+#calibration {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 20;
+}
+
+/* SOLID background, deliberately NOT backdrop-filter. The backdrop's blur(14px) on
+   live video plus backdrop-filter on the control clusters are already two live GPU
+   blurs flagged as an unmeasured risk; a third is not the place to find out. Solid
+   also reads better for instruction text, which is this panel's entire job. */
+#calib-panel {
+  background: #14161c;
+  color: #f2f4f8;
+  border-radius: 14px;
+  padding: 28px 32px;
+  min-width: 340px;
+  max-width: 420px;
+  text-align: center;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+#calib-title { margin: 0 0 6px; font-size: 1.05rem; letter-spacing: 0.02em; }
+#calib-instruction { margin: 0 0 18px; font-size: 1.25rem; line-height: 1.4; }
+
+#calib-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+#calib-bar {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: #ffcc33;
+  transition: width 80ms linear;
+}
+
+#calib-error { margin: 16px 0 0; color: #ff8a95; font-size: 0.95rem; line-height: 1.4; }
+#calib-nohand { margin: 12px 0 0; color: #9aa3b2; font-size: 0.9rem; }
+#calib-skip { margin-top: 20px; }
