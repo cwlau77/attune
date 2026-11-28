@@ -2,10 +2,23 @@ import { KEY } from "../tracking/calibration/storage";
 import { verifyFixture } from "../tracking/calibration/derive";
 import type { HandInput } from "../tracking/types";
 import type { PinchDiagnostics } from "./diagnostics";
+import type { Recorder, Recording, ReplayTracker } from "../tracking/replay";
+import { verifyReplay, verifyJitter } from "../tracking/replay";
 
-/** ?diag-only panel for the calibration manual pass: live signal lights plus one button
- *  per check, so nobody has to paste console commands. Returns a per-frame update. */
-export function initTestPanel(diag: PinchDiagnostics): (input: HandInput) => void {
+const RECORD_MS = 10000;
+
+function download(name: string, data: unknown): void {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+  a.download = name;
+  a.click();
+  // Revoking synchronously can cancel the download before Chrome has read the blob.
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** ?diag-only panel: live signal lights, the calibration checks, and record/replay, so
+ *  nobody has to paste console commands. */
+export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay: ReplayTracker) {
   const panel = document.createElement("aside");
   panel.id = "test-panel";
   panel.innerHTML = `
@@ -19,6 +32,9 @@ export function initTestPanel(diag: PinchDiagnostics): (input: HandInput) => voi
     <div class="group" data-g="checks"></div>
     <h3>Measure a hand</h3>
     <div class="group" data-g="measure"></div>
+    <h3>Record &amp; replay</h3>
+    <div class="group" data-g="replay"></div>
+    <input type="file" accept="application/json,.json" hidden>
     <p class="status" aria-live="polite">Ready.</p>`;
   const status = panel.querySelector<HTMLParagraphElement>(".status")!;
   const signals = [...panel.querySelectorAll<HTMLSpanElement>(".signal")];
@@ -73,8 +89,71 @@ export function initTestPanel(diag: PinchDiagnostics): (input: HandInput) => voi
   button("measure", "Pinched", measure("pinched"));
   button("measure", "Open hand", measure("open"));
 
+  // Record & replay. Consent is asked per recording: the file holds hand landmark
+  // positions only, never video, and it stays on this computer unless the user shares it.
+  let last: Recording | null = null;
+  const record = (label = "session", ms = RECORD_MS) => {
+    const ok = confirm(
+      `Record ${ms / 1000} seconds of hand movement?\n\nOnly hand landmark positions are saved, ` +
+        "as a file downloaded to this computer. No video or images.",
+    );
+    if (!ok) return;
+    recorder.start(label, ms, performance.now());
+    status.textContent = `Recording ${ms / 1000}s… move normally.`;
+  };
+  const load = (rec: Recording) => {
+    last = rec;
+    replay.load(rec);
+    status.textContent = `Replaying "${rec.label}" (${rec.frames.length} frames).`;
+  };
+  const file = panel.querySelector<HTMLInputElement>('input[type="file"]')!;
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    file.value = "";
+    if (!f) return;
+    try {
+      const rec = JSON.parse(await f.text()) as Recording;
+      if (rec.version !== 1 || !Array.isArray(rec.frames) || rec.frames.length === 0) throw new Error();
+      load(rec);
+    } catch {
+      status.textContent = "That file isn't an Attune recording.";
+    }
+  };
+  button("replay", "Record 10 s", () => record());
+  button("replay", "Replay file…", () => file.click());
+  button("replay", "Stop replay", () => {
+    replay.stop();
+    status.textContent = "Back to the live camera.";
+  });
+  button("replay", "Check replay", () => {
+    if (!last) {
+      status.textContent = "Record or load a recording first.";
+      return;
+    }
+    const a = verifyReplay(last);
+    const b = verifyJitter();
+    status.textContent = `Replay ${a ? "PASS" : "FAIL"} · Jitter ${b ? "PASS" : "FAIL"} (details in console)`;
+  });
+
+  (window as any).attuneReplay = {
+    record,
+    load,
+    stop: () => replay.stop(),
+    injectJitter: (hz: number, amplitude: number) => (replay.jitter = { hz, amplitude }),
+    clearJitter: () => (replay.jitter = null),
+    verify: verifyReplay,
+    verifyJitter,
+  };
+
   document.body.append(panel);
-  return (input) => {
-    for (const s of signals) s.classList.toggle("on", input[s.dataset.k as keyof HandInput] === true);
+  return {
+    update(input: HandInput): void {
+      for (const s of signals) s.classList.toggle("on", input[s.dataset.k as keyof HandInput] === true);
+    },
+    onRecorded(rec: Recording): void {
+      last = rec;
+      download(`attune-${rec.label}-${rec.recordedAt.replace(/[:.]/g, "-")}.json`, rec);
+      status.textContent = `Saved ${rec.frames.length} frames. Press Check replay.`;
+    },
   };
 }

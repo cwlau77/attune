@@ -18,6 +18,9 @@ export interface HandTracker {
   /** Handedness of the most recent detection, or null if no hand. Diagnostics only —
    *  deliberately NOT part of HandInput. */
   readonly handedness: string | null;
+  /** True when the most recent detect() ran detection on a new webcam frame, false when it
+   *  returned the cached result. Recording and measurement use only fresh frames. */
+  readonly fresh: boolean;
 }
 
 export async function createHandTracker(): Promise<HandTracker> {
@@ -40,9 +43,11 @@ export async function createHandTracker(): Promise<HandTracker> {
   let lastResult: Landmark[] | null = null;
   let lastHandedness: string | null = null;
   let lastAdvanceMs = -1;
+  let fresh = false;
 
   return {
     detect(video, nowMs) {
+      fresh = false;
       // A stale frame means "no new information", NOT "no hand". Returning null here
       // would make the consumer see the hand vanish on every frame where rAF (~60fps)
       // has advanced but the webcam (~30fps) has not — which in later tasks ends the
@@ -62,6 +67,7 @@ export async function createHandTracker(): Promise<HandTracker> {
       }
       lastVideoTime = video.currentTime;
       lastAdvanceMs = nowMs;
+      fresh = true;
 
       const result = landmarker.detectForVideo(video, nowMs);
       const hand = result.landmarks[0];
@@ -71,6 +77,9 @@ export async function createHandTracker(): Promise<HandTracker> {
     },
     get handedness() {
       return lastHandedness;
+    },
+    get fresh() {
+      return fresh;
     },
   };
 }

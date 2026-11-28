@@ -13,7 +13,7 @@ import { initControls } from "./ui/controls";
 import { initToolbar } from "./ui/toolbar";
 import { PinchDiagnostics } from "./ui/diagnostics";
 import { initTestPanel } from "./ui/testPanel";
-import type { HandInput } from "./tracking/types";
+import { Recorder, ReplayTracker } from "./tracking/replay";
 import { verifyFixture } from "./tracking/calibration/derive";
 import {
   loadProfile,
@@ -137,7 +137,10 @@ async function boot(): Promise<void> {
   // would leave it permanently on and gate nothing.
   const diagEnabled = new URLSearchParams(window.location.search).has("diag");
   const diagnostics = diagEnabled ? new PinchDiagnostics() : null;
-  let updateTestPanel: ((input: HandInput) => void) | null = null;
+  let testPanel: ReturnType<typeof initTestPanel> | null = null;
+  // ?diag only: a recording can stand in for the webcam tracker mid-session.
+  const replay = diagnostics ? new ReplayTracker() : null;
+  const recorder = diagnostics ? new Recorder() : null;
   if (diagnostics) {
     // Debug handle for console use: attuneDiag.sample("right-pinched"), .stats(), .reset()
     (window as any).attuneDiag = diagnostics;
@@ -152,7 +155,7 @@ async function boot(): Promise<void> {
       applyProfile,
     };
     console.log("[attune] calibration: attuneCalib.verify()");
-    updateTestPanel = initTestPanel(diagnostics);
+    testPanel = initTestPanel(diagnostics, recorder!, replay!);
   }
 
   initControls({
@@ -185,8 +188,11 @@ async function boot(): Promise<void> {
     lastFrameMs = now;
     if (dt > 0) fps = fps * 0.9 + (1 / dt) * 0.1;
 
-    const landmarks = tracker.detect(video, now);
+    const source = replay?.loaded ? replay : tracker;
+    const landmarks = source.detect(video, now);
     const input = handInput.update(landmarks, now);
+    const recorded = recorder?.push(now, landmarks, source.fresh, source.handedness, input);
+    if (recorded) testPanel?.onRecorded(recorded);
 
     // input.tip is view-relative; both consumers below need world coordinates.
     viewToWorld(input.tip, sceneCtx, worldTip);
@@ -223,7 +229,7 @@ async function boot(): Promise<void> {
         smoothed: handInput.smoothedPinchRatio,
         pinching: input.pinching,
         drawing: input.drawing,
-        hand: tracker.handedness ?? "unknown",
+        hand: source.handedness ?? "unknown",
         palmWidth: depth.palmWidth,
         depthRaw: depth.raw,
         z: depth.z,
@@ -232,7 +238,7 @@ async function boot(): Promise<void> {
       });
     }
 
-    updateTestPanel?.(input);
+    testPanel?.update(input);
 
     overlay.draw(landmarks, {
       fps,
