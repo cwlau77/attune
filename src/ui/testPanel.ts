@@ -2,6 +2,7 @@ import { KEY } from "../tracking/calibration/storage";
 import { verifyFixture } from "../tracking/calibration/derive";
 import { verifyMotion } from "../tracking/calibration/motion";
 import { verifyAdapt } from "../adapt/derive";
+import { verifyFitts } from "../adapt/fitts";
 import type { HandInput } from "../tracking/types";
 import type { PinchDiagnostics } from "./diagnostics";
 import type { Recorder, Recording, ReplayTracker } from "../tracking/replay";
@@ -9,16 +10,10 @@ import { verifyReplay, verifyJitter } from "../tracking/replay";
 import type { Cue } from "../tracking/replay";
 import { TASK_SCRIPT, runBenchmark, verifyBenchmark } from "../tracking/benchmark";
 
+import { download } from "./download";
+
 const RECORD_MS = 10000;
 
-function download(name: string, data: unknown): void {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-  a.download = name;
-  a.click();
-  // Revoking synchronously can cancel the download before Chrome has read the blob.
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
 
 /** ?diag-only panel: live signal lights, the calibration checks, and record/replay, so
  *  nobody has to paste console commands. */
@@ -74,7 +69,7 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
     rewrite(JSON.stringify(p));
   });
   button("checks", "6 · Check fixture", () => {
-    status.textContent = [verifyFixture(), verifyMotion(), verifyAdapt()].every(Boolean) ? "Fixture: PASS" : "Fixture: FAIL (details in console)";
+    status.textContent = [verifyFixture(), verifyMotion(), verifyAdapt(), verifyFitts()].every(Boolean) ? "Fixture: PASS" : "Fixture: FAIL (details in console)";
   });
 
   // Measure someone's hand and copy the numbers to paste back.

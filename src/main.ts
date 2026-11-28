@@ -13,6 +13,7 @@ import { initControls } from "./ui/controls";
 import { initToolbar } from "./ui/toolbar";
 import { PinchDiagnostics } from "./ui/diagnostics";
 import { initTestPanel } from "./ui/testPanel";
+import { ControlSurface } from "./ui/control";
 import { Recorder, ReplayTracker } from "./tracking/replay";
 import { verifyFixture } from "./tracking/calibration/derive";
 import { verifyMotion, loadMotion } from "./tracking/calibration/motion";
@@ -185,6 +186,23 @@ async function boot(): Promise<void> {
     onUndo: () => strokes.undo(),
   });
 
+  // Modes by hash. Control is the product and the default; #sketch is the original drawing
+  // app, frozen. Outside Sketch the 3D scene is neither updated nor rendered.
+  const control = new ControlSurface();
+  let sketch = false;
+  const applyMode = () => {
+    const next = location.hash === "#sketch";
+    // Leaving Sketch mid-stroke: end the stroke the same way Calibrate does.
+    if (sketch && !next) {
+      strokes.update({ tip: worldTip, pinching: false, drawing: false, erasing: false, present: false });
+    }
+    sketch = next;
+    document.body.dataset.mode = sketch ? "sketch" : "control";
+    control.setActive(!sketch);
+  };
+  window.addEventListener("hashchange", applyMode);
+  applyMode();
+
   function frame(): void {
     requestAnimationFrame(frame);
 
@@ -199,17 +217,19 @@ async function boot(): Promise<void> {
     const recorded = recorder?.push(now, landmarks, source.fresh, source.handedness, input);
     if (recorded) testPanel?.onRecorded(recorded);
 
-    // input.tip is view-relative; both consumers below need world coordinates.
-    viewToWorld(input.tip, sceneCtx, worldTip);
+    if (sketch) {
+      // input.tip is view-relative; both consumers below need world coordinates.
+      viewToWorld(input.tip, sceneCtx, worldTip);
 
-    cursor.visible = input.present;
-    cursor.position.copy(worldTip);
-    // Cheap per-frame reads of two numbers; keeps the cursor honest when the user
-    // changes colour or size mid-session without needing a change event.
-    cursorMaterial.color.setHex(strokes.currentColor);
-    cursorMaterial.emissive.setHex(strokes.currentColor);
-    const r = strokes.currentRadius * CURSOR_RADIUS_SCALE;
-    cursor.scale.set(r, r, r);
+      cursor.visible = input.present;
+      cursor.position.copy(worldTip);
+      // Cheap per-frame reads of two numbers; keeps the cursor honest when the user
+      // changes colour or size mid-session without needing a change event.
+      cursorMaterial.color.setHex(strokes.currentColor);
+      cursorMaterial.emissive.setHex(strokes.currentColor);
+      const r = strokes.currentRadius * CURSOR_RADIUS_SCALE;
+      cursor.scale.set(r, r, r);
+    }
 
     const wasCalibrating = calibration.isActive;
     const calibState = calibration.update(landmarks, input, now, source.fresh);
@@ -220,7 +240,8 @@ async function boot(): Promise<void> {
     }
     if (!calibration.isActive) {
       if (suppressDraw) suppressDraw = false;
-      else strokes.update({ ...input, tip: worldTip });
+      else if (sketch) strokes.update({ ...input, tip: worldTip });
+      else control.update(input, now);
     }
 
     if (diagnostics && landmarks) {
@@ -259,7 +280,7 @@ async function boot(): Promise<void> {
           }
         : undefined,
     });
-    sceneCtx.render();
+    if (sketch) sceneCtx.render();
   }
 
   requestAnimationFrame(frame);

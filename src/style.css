@@ -270,3 +270,81 @@ body {
   font: 600 2rem ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 #task-cue[hidden] { display: none; }
+
+/* ---- Modes. Control is the default; Sketch is the original drawing app, frozen. ---- */
+body[data-mode="control"] #scene,
+body[data-mode="control"] #cluster-tools,
+body[data-mode="control"] #cluster-history,
+body[data-mode="control"] #cluster-view { display: none; }
+body[data-mode="control"] .mode-link[data-to="control"],
+body[data-mode="sketch"] .mode-link[data-to="sketch"] { display: none; }
+#controls .mode-link {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  color: #c9ced8;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+#controls .mode-link:hover { background: rgba(255, 255, 255, 0.1); }
+
+/* ---- Control surface ---- */
+#control {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #e8e6ef;
+}
+#control[hidden] { display: none; }
+.control-bar {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+  padding: 0.9rem 1rem 0;
+}
+.control-bar button {
+  padding: 0.45rem 0.95rem;
+  border: none;
+  border-radius: 999px;
+  background: #14161c;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.control-bar button:hover { background: #22252e; }
+.control-bar button.on { background: #ffcc33; color: #14161c; font-weight: 600; }
+.control-bar button:focus-visible { outline: 2px solid #ffcc33; outline-offset: 2px; }
+.control-arena { position: relative; flex: 1; overflow: hidden; cursor: crosshair; }
+.control-target {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+.control-target.current { background: rgba(255, 204, 51, 0.22); border-color: #ffcc33; }
+/* Cursor: a ring whose fill shows dwell progress (--dwell 0..1). */
+.control-cursor {
+  --dwell: 0;
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(255, 255, 255, calc(var(--dwell) * 0.8));
+  pointer-events: none;
+  will-change: transform;
+}
+.control-cursor[hidden] { display: none; }
+.control-status {
+  margin: 0 auto 5.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  background: #14161c;
+  font-size: 0.9rem;
+  text-align: center;
+}
