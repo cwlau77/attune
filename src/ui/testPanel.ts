@@ -4,6 +4,8 @@ import type { HandInput } from "../tracking/types";
 import type { PinchDiagnostics } from "./diagnostics";
 import type { Recorder, Recording, ReplayTracker } from "../tracking/replay";
 import { verifyReplay, verifyJitter } from "../tracking/replay";
+import type { Cue } from "../tracking/replay";
+import { TASK_SCRIPT, runBenchmark, verifyBenchmark } from "../tracking/benchmark";
 
 const RECORD_MS = 10000;
 
@@ -34,7 +36,10 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
     <div class="group" data-g="measure"></div>
     <h3>Record &amp; replay</h3>
     <div class="group" data-g="replay"></div>
+    <h3>Benchmark</h3>
+    <div class="group" data-g="bench"></div>
     <input type="file" accept="application/json,.json" hidden>
+    <input type="file" accept="application/json,.json" multiple hidden data-bench>
     <p class="status" aria-live="polite">Ready.</p>`;
   const status = panel.querySelector<HTMLParagraphElement>(".status")!;
   const signals = [...panel.querySelectorAll<HTMLSpanElement>(".signal")];
@@ -106,7 +111,7 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
     replay.load(rec);
     status.textContent = `Replaying "${rec.label}" (${rec.frames.length} frames).`;
   };
-  const file = panel.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const file = panel.querySelector<HTMLInputElement>('input[type="file"]:not([data-bench])')!;
   file.onchange = async () => {
     const f = file.files?.[0];
     file.value = "";
@@ -135,6 +140,62 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
     status.textContent = `Replay ${a ? "PASS" : "FAIL"} · Jitter ${b ? "PASS" : "FAIL"} (details in console)`;
   });
 
+  // Scripted task: big on-screen cues, recorded with the cue times for the benchmark.
+  const CUE_TEXT: Record<Cue["pose"], string> = { open: "Open hand", pinch: "Pinch", fist: "Fist" };
+  const cueEl = document.createElement("div");
+  cueEl.id = "task-cue";
+  cueEl.hidden = true;
+  document.body.append(cueEl);
+  let pendingCues: Cue[] | null = null;
+  const recordTask = async () => {
+    const id = prompt("Participant ID (e.g. P01 — no names):")?.trim();
+    if (!id) return;
+    const total = TASK_SCRIPT.reduce((a, s) => a + s.ms, 0);
+    const before = recorder.active;
+    record(`task-${id}`, total);
+    if (before || !recorder.active) return; // declined consent
+    pendingCues = [];
+    let t = performance.now();
+    for (const step of TASK_SCRIPT) {
+      pendingCues.push({ t0: t, t1: t + step.ms, pose: step.pose });
+      cueEl.textContent = CUE_TEXT[step.pose];
+      cueEl.hidden = false;
+      await new Promise((r) => setTimeout(r, step.ms));
+      t += step.ms;
+    }
+    cueEl.hidden = true;
+  };
+  button("bench", "Record task", recordTask);
+
+  const benchFiles = panel.querySelector<HTMLInputElement>("input[data-bench]")!;
+  benchFiles.onchange = async () => {
+    const files = [...(benchFiles.files ?? [])];
+    benchFiles.value = "";
+    try {
+      const corpus = await Promise.all(files.map(async (f) => JSON.parse(await f.text()) as Recording));
+      const report = runBenchmark(corpus);
+      console.table(
+        report.people.map((p) => ({
+          person: p.person,
+          "shipped miss": p.shipped.miss, "shipped false": p.shipped.falseActivation,
+          "own miss": p.own.miss, "own false": p.own.falseActivation,
+          "pooled miss": p.pooled?.miss ?? NaN, "pooled false": p.pooled?.falseActivation ?? NaN,
+        })),
+      );
+      console.log("[attune] benchmark", report);
+      await navigator.clipboard.writeText(JSON.stringify(report, null, 1)).catch(() => {});
+      status.textContent =
+        `Benchmark on ${report.n} people. K1 ${report.k1.trips ? "TRIPS" : "ok"}, ` +
+        `K2 ${report.k2.trips === null ? "n/a (need 3+)" : report.k2.trips ? "TRIPS" : "ok"}. Copied.`;
+    } catch {
+      status.textContent = "Couldn't read those files as task recordings.";
+    }
+  };
+  button("bench", "Run benchmark…", () => benchFiles.click());
+  button("bench", "Check stats", () => {
+    status.textContent = verifyBenchmark() ? "Stats: PASS" : "Stats: FAIL (details in console)";
+  });
+
   (window as any).attuneReplay = {
     record,
     load,
@@ -151,6 +212,8 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
       for (const s of signals) s.classList.toggle("on", input[s.dataset.k as keyof HandInput] === true);
     },
     onRecorded(rec: Recording): void {
+      if (pendingCues) rec.cues = pendingCues;
+      pendingCues = null;
       last = rec;
       download(`attune-${rec.label}-${rec.recordedAt.replace(/[:.]/g, "-")}.json`, rec);
       status.textContent = `Saved ${rec.frames.length} frames. Press Check replay.`;

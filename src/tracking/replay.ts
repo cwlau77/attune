@@ -19,9 +19,18 @@ export interface RecordedFrame {
   input: HandInput;
 }
 
+/** A scripted-task cue: the pose the person was asked to hold between t0 and t1. */
+export interface Cue {
+  t0: number;
+  t1: number;
+  pose: "open" | "pinch" | "fist";
+}
+
 export interface Recording {
   version: 1;
   label: string;
+  /** Present on scripted-task recordings; the benchmark scores against these. */
+  cues?: Cue[];
   recordedAt: string;
   /** Live thresholds at record time; replay applies them so the gestures resolve the same. */
   thresholds: Record<GestureId, GestureThresholds>;
@@ -137,10 +146,14 @@ export class ReplayTracker implements HandTracker {
 
 /** Runs a recording through a FRESH HandInputSource, frame by frame at recorded times.
  *  Deterministic and fast; the benchmark runner builds on this. */
-export function replayOffline(rec: Recording, jitter: Jitter | null = null): HandInput[] {
+export function replayOffline(
+  rec: Recording,
+  jitter: Jitter | null = null,
+  thresholds: Record<GestureId, GestureThresholds> = rec.thresholds,
+): HandInput[] {
   const saved = { pinch: { ...getThresholds("pinch") }, fist: { ...getThresholds("fist") } };
-  setThresholds("pinch", rec.thresholds.pinch);
-  setThresholds("fist", rec.thresholds.fist);
+  setThresholds("pinch", thresholds.pinch);
+  setThresholds("fist", thresholds.fist);
   try {
     const source = new HandInputSource();
     let last: Landmark[] | null = null;
