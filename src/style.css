@@ -348,3 +348,60 @@ body[data-mode="sketch"] .mode-link[data-to="sketch"] { display: none; }
   font-size: 0.9rem;
   text-align: center;
 }
+
+/* Scroll task: a page in a window, a centre line, and one marked line to bring to it. */
+.scroll-view {
+  position: absolute;
+  left: 25%;
+  top: 8%;
+  width: 50%;
+  height: 72%;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #14161c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.scroll-line {
+  padding: 0.55rem 1.2rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: #8b90a0;
+  font-size: 0.95rem;
+}
+.scroll-line.target { background: rgba(255, 204, 51, 0.22); color: #ffcc33; font-weight: 600; }
+.scroll-centre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 2px dashed rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+/* Drag task: letters on the left, bins on the right. */
+.drag-bin,
+.drag-item {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  pointer-events: none;
+}
+.drag-bin {
+  width: 9rem;
+  height: 9rem;
+  border-radius: 18px;
+  border: 2px dashed rgba(255, 255, 255, 0.3);
+  color: #8b90a0;
+  font-size: 2rem;
+}
+.drag-item {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 12px;
+  background: #22252e;
+  color: #e8e6ef;
+  font-size: 1.6rem;
+  z-index: 1;
+}
+.drag-item.held { background: #ffcc33; color: #14161c; }
+.drag-item.placed { opacity: 0.35; }
