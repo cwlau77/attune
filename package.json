@@ -1,7 +1,7 @@
 {
-  "name": "air-draw",
+  "name": "attune",
   "version": "1.0.0",
-  "description": "",
+  "description": "Hand input that adapts to you: webcam hand tracking that measures how your hand moves and tunes touchless control to it.",
   "main": "index.js",
   "type": "module",
   "directories": {

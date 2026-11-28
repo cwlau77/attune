@@ -30,7 +30,7 @@ export const LM_PINKY_MCP = 17;
 /** Fingertip landmarks used for fist detection: index, middle, ring, pinky tips. */
 export const LM_FINGERTIPS = [8, 12, 16, 20] as const;
 
-/** Engage below this ratio. Measured (airDrawDiag, 8392 samples): open-hand minimum
+/** Engage below this ratio. Measured (attuneDiag, 8392 samples): open-hand minimum
  *  is 0.254, only 0.004 above the old 0.25 — almost no margin against an accidental
  *  engage. 0.22 restores 0.034 of margin below that floor. Both hands still engage
  *  easily while genuinely pinched (left p5 0.111, right p5 0.057). Assumes
@@ -108,7 +108,7 @@ export const ONE_EURO_D_CUTOFF = 1.0;
  * so drawing felt geometrically shallow.
  *
  * Z_REF = 5.2 is the measured median of depthRaw (1/palmWidth) at the user's natural
- * drawing distance (airDrawDiag, 8392 samples: depthRaw p50 5.2158), replacing the
+ * drawing distance (attuneDiag, 8392 samples: depthRaw p50 5.2158), replacing the
  * original guess of 7.0. Centering on the measured median puts z near zero at rest
  * and makes depth travel symmetric: push toward the camera for positive z, pull back
  * for negative. With this value the expected range is roughly -1.9 to +1.4 (from

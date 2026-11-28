@@ -7,7 +7,7 @@ import { GESTURES } from "./descriptors";
 import { summarize, derive, validate } from "./derive";
 import { saveGesture, markSkipped } from "./storage";
 
-/** Valid samples per capture window. The count matches airDrawDiag.sample()'s 90-sample
+/** Valid samples per capture window. The count matches attuneDiag.sample()'s 90-sample
  *  default, which produced the reference measurements — but these are counted per RENDER
  *  frame (~60fps), and detect() returns cached landmarks on stale frames, so a real
  *  window runs about 1.5s rather than the 3s the same count buys at the webcam's ~30fps. */

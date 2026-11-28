@@ -165,7 +165,7 @@ const CLOSENESS = 0.25;
  * feature cures. Passing is satisfying the same constraints those constants were chosen
  * to satisfy, on every recorded hand.
  *
- * Run after touching any margin constant: airDrawCalib.verify() under ?diag.
+ * Run after touching any margin constant: attuneCalib.verify() under ?diag.
  */
 export function verifyFixture(): boolean {
   const rows: Record<string, string | number | boolean>[] = [];
@@ -204,8 +204,8 @@ export function verifyFixture(): boolean {
   console.table(rows);
   console.log(
     allPass
-      ? "[air-draw] fixture check PASSED on all four recorded hands"
-      : "[air-draw] fixture check FAILED — see the `failed` column",
+      ? "[attune] fixture check PASSED on all four recorded hands"
+      : "[attune] fixture check FAILED — see the `failed` column",
   );
   return allPass;
 }

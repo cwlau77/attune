@@ -184,7 +184,7 @@ export class PinchDiagnostics {
         this.flickerCount++;
         const gap = sample.t - this.lastTransitionT;
         console.warn(
-          `[air-draw] pinch flicker: gap ${gap.toFixed(1)}ms, ratios ${this.lastTransitionRatio.toFixed(4)} -> ${sample.ratio.toFixed(4)}, hand ${sample.hand}`,
+          `[attune] pinch flicker: gap ${gap.toFixed(1)}ms, ratios ${this.lastTransitionRatio.toFixed(4)} -> ${sample.ratio.toFixed(4)}, hand ${sample.hand}`,
         );
       }
       this.lastTransitionT = sample.t;
@@ -194,30 +194,30 @@ export class PinchDiagnostics {
   }
 
   stats(): void {
-    console.log("[air-draw] raw:");
+    console.log("[attune] raw:");
     console.table(summarize(this.buffer));
-    console.log("[air-draw] smoothed:");
+    console.log("[attune] smoothed:");
     console.table(summarizeSmoothed(this.buffer));
-    console.log("[air-draw] depth:");
+    console.log("[attune] depth:");
     console.table(summarizeDepth(this.buffer));
-    console.log("[air-draw] fist:");
+    console.log("[attune] fist:");
     console.table(summarizeFist(this.buffer));
   }
 
   async sample(label: string, durationMs = 3000): Promise<void> {
-    console.log(`[air-draw] measuring ${label} for ${(durationMs / 1000).toFixed(1)}s...`);
+    console.log(`[attune] measuring ${label} for ${(durationMs / 1000).toFixed(1)}s...`);
     const start = performance.now();
     await new Promise<void>((resolve) => setTimeout(resolve, durationMs));
     const end = performance.now();
     const windowSamples = this.buffer.filter((s) => s.t >= start && s.t <= end);
-    console.log(`[air-draw] results for "${label}" (${windowSamples.length} samples):`);
-    console.log("[air-draw] raw:");
+    console.log(`[attune] results for "${label}" (${windowSamples.length} samples):`);
+    console.log("[attune] raw:");
     console.table(summarize(windowSamples));
-    console.log("[air-draw] smoothed:");
+    console.log("[attune] smoothed:");
     console.table(summarizeSmoothed(windowSamples));
-    console.log("[air-draw] depth:");
+    console.log("[attune] depth:");
     console.table(summarizeDepth(windowSamples));
-    console.log("[air-draw] fist:");
+    console.log("[attune] fist:");
     console.table(summarizeFist(windowSamples));
   }
 

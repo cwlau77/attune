@@ -30,7 +30,7 @@ export async function createHandTracker(): Promise<HandTracker> {
       numHands: 1,
     });
   } catch (err) {
-    console.error("[air-draw] landmarker init failed", err);
+    console.error("[attune] landmarker init failed", err);
     throw new TrackerError(ERROR_MESSAGES.modelFailed);
   }
 

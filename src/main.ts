@@ -34,7 +34,7 @@ async function boot(): Promise<void> {
 
   try {
     video = await startCamera();
-    console.log("[air-draw] camera ready", video.videoWidth, "x", video.videoHeight);
+    console.log("[attune] camera ready", video.videoWidth, "x", video.videoHeight);
 
     // The stage's default aspect-ratio (4/3) is just a placeholder until the real
     // stream dimensions are known. #video, #overlay, and #scene all span the stage's
@@ -136,19 +136,19 @@ async function boot(): Promise<void> {
   const diagEnabled = new URLSearchParams(window.location.search).has("diag");
   const diagnostics = diagEnabled ? new PinchDiagnostics() : null;
   if (diagnostics) {
-    // Debug handle for console use: airDrawDiag.sample("right-pinched"), .stats(), .reset()
-    (window as any).airDrawDiag = diagnostics;
+    // Debug handle for console use: attuneDiag.sample("right-pinched"), .stats(), .reset()
+    (window as any).attuneDiag = diagnostics;
     console.log(
-      '[air-draw] diagnostics: airDrawDiag.sample("right-pinched"), .stats(), .reset()',
+      '[attune] diagnostics: attuneDiag.sample("right-pinched"), .stats(), .reset()',
     );
-    (window as any).airDrawCalib = {
+    (window as any).attuneCalib = {
       verify: verifyFixture,
       loadProfile,
       saveGesture,
       markSkipped,
       applyProfile,
     };
-    console.log("[air-draw] calibration: airDrawCalib.verify()");
+    console.log("[attune] calibration: attuneCalib.verify()");
   }
 
   initControls({

@@ -30,7 +30,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneContext {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   } catch (err) {
-    console.error("[air-draw] WebGL init failed", err);
+    console.error("[attune] WebGL init failed", err);
     throw new SceneError(ERROR_MESSAGES.noWebGL);
   }
 

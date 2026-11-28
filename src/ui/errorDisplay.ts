@@ -11,5 +11,5 @@ export function showFatalError(message: string): void {
   if (!el) throw new Error("#error element missing from index.html");
   el.textContent = message;
   el.hidden = false;
-  console.error("[air-draw] fatal:", message);
+  console.error("[attune] fatal:", message);
 }
