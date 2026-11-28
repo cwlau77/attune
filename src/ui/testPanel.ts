@@ -3,7 +3,6 @@ import { verifyFixture } from "../tracking/calibration/derive";
 import { verifyMotion } from "../tracking/calibration/motion";
 import { verifyAdapt } from "../adapt/derive";
 import { verifyFitts } from "../adapt/fitts";
-import type { HandInput } from "../tracking/types";
 import type { PinchDiagnostics } from "./diagnostics";
 import type { Recorder, Recording, ReplayTracker } from "../tracking/replay";
 import { verifyReplay, verifyJitter } from "../tracking/replay";
@@ -20,13 +19,7 @@ const RECORD_MS = 10000;
 export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay: ReplayTracker) {
   const panel = document.createElement("aside");
   panel.id = "test-panel";
-  panel.innerHTML = `
-    <h3>Live</h3>
-    <div class="signals">
-      <span class="signal" data-k="present">Hand</span>
-      <span class="signal" data-k="pinching">Pinch</span>
-      <span class="signal" data-k="erasing">Fist</span>
-    </div>
+  panel.innerHTML = `<details><summary>Researcher tools</summary><div class="drawer">
     <h3>Checks</h3>
     <div class="group" data-g="checks"></div>
     <h3>Measure a hand</h3>
@@ -37,9 +30,8 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
     <div class="group" data-g="bench"></div>
     <input type="file" accept="application/json,.json" hidden>
     <input type="file" accept="application/json,.json" multiple hidden data-bench>
-    <p class="status" aria-live="polite">Ready.</p>`;
+    <p class="status" aria-live="polite">Ready.</p></div></details>`;
   const status = panel.querySelector<HTMLParagraphElement>(".status")!;
-  const signals = [...panel.querySelectorAll<HTMLSpanElement>(".signal")];
 
   const button = (group: string, label: string, run: () => void | Promise<void>) => {
     const b = document.createElement("button");
@@ -205,9 +197,6 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
 
   document.body.append(panel);
   return {
-    update(input: HandInput): void {
-      for (const s of signals) s.classList.toggle("on", input[s.dataset.k as keyof HandInput] === true);
-    },
     onRecorded(rec: Recording): void {
       if (pendingCues) rec.cues = pendingCues;
       pendingCues = null;

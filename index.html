@@ -14,13 +14,13 @@
       <canvas id="overlay"></canvas>
       <canvas id="scene"></canvas>
       <div id="error" hidden></div>
-      <div id="calibration" hidden>
+      <div id="calibration" role="dialog" aria-modal="false" aria-labelledby="calib-title" aria-describedby="calib-instruction" hidden>
         <div id="calib-panel">
           <h2 id="calib-title"></h2>
           <p id="calib-instruction"></p>
           <div id="calib-progress"><span id="calib-bar"></span></div>
           <p id="calib-ready" class="shiny" hidden>Waiting for you to get into position…</p>
-          <p id="calib-error" hidden></p>
+          <p id="calib-error" role="alert" hidden></p>
           <p id="calib-nohand" hidden>No hand detected</p>
           <button id="calib-skip">Skip for now</button>
         </div>

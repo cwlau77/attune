@@ -3,6 +3,7 @@ import type { HandInput } from "../tracking/types";
 import { setMinCutoff, resetMinCutoff } from "../tracking/smoothingStore";
 import type { AdaptProfile } from "../adapt/derive";
 import { DEFAULT_PROFILE, currentProfile } from "../adapt/derive";
+import { loadMotion } from "../tracking/calibration/motion";
 import type { Trial } from "../adapt/fitts";
 import { throughput } from "../adapt/fitts";
 import { download } from "./download";
@@ -260,9 +261,11 @@ function dragTask(arena: HTMLElement, done: Done): Task {
 // ---------------------------------------------------------------------------------------
 
 /**
- * The Control surface: a hand-driven 2D cursor running pointing, scroll and drag tasks,
- * with an adaptive on/off toggle. Reads only HandInput: pinching = press/hold, erasing
- * (fist) = cancel. Every action also works with the mouse (WCAG 2.5.4).
+ * The Control surface, the app's main screen: a top bar, a workspace running pointing,
+ * scroll and drag tasks with a hand-driven cursor, and a sidebar with the camera tile,
+ * live gesture signals, this person's adaptation and the latest result.
+ * Reads only HandInput: pinching = press/hold, erasing (fist) = cancel. Every action also
+ * works with the mouse (WCAG 2.5.4).
  */
 export class ControlSurface {
   private root = document.createElement("section");
@@ -270,6 +273,11 @@ export class ControlSurface {
   private cursor = document.createElement("div");
   private status = document.createElement("p");
   private toggleBtn = document.createElement("button");
+  private empty = document.createElement("div");
+  private tabs = new Map<TaskId, HTMLButtonElement>();
+  private chips = new Map<"present" | "pinching" | "erasing", HTMLElement>();
+  private profileList = document.createElement("dl");
+  private resultLine = document.createElement("p");
 
   private adaptive = false;
   private profile: AdaptProfile = DEFAULT_PROFILE;
@@ -291,27 +299,112 @@ export class ControlSurface {
   constructor() {
     this.root.id = "control";
     this.root.hidden = true;
-    const bar = el("control-bar", this.root);
-    const button = (label: string, run: () => void) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.onclick = run;
-      bar.append(b);
-      return b;
-    };
-    bar.append(this.toggleBtn);
+    this.root.innerHTML = `
+      <header class="app-bar">
+        <a class="brand" href="#" aria-label="Attune home">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".35"/>
+            <circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7"/>
+            <circle cx="12" cy="12" r="2" fill="var(--accent)"/>
+          </svg>
+          <span>Attune</span>
+        </a>
+        <nav class="mode-nav" aria-label="Mode">
+          <a href="#" aria-current="page">Control</a>
+          <a href="#sketch">Sketch</a>
+        </nav>
+        <div class="app-bar-actions">
+          <button class="btn btn-secondary" data-calibrate>Calibrate</button>
+        </div>
+      </header>
+      <div class="app-main">
+        <section class="workspace" aria-label="Tasks">
+          <div class="ws-head">
+            <div class="tabs" role="group" aria-label="Task"></div>
+            <div class="ws-head-actions"></div>
+          </div>
+          <div class="ws-body"></div>
+          <footer class="ws-foot"></footer>
+        </section>
+        <aside class="sidebar" aria-label="Session">
+          <div class="camera-tile" aria-hidden="true"></div>
+          <p class="camera-note">Camera stays on this device. Only hand positions are used.</p>
+          <div class="chips" aria-label="What the camera sees"></div>
+          <section class="panel">
+            <h2>Adaptation profile</h2>
+            <p class="panel-sub">Applied when Adaptive is on.</p>
+          </section>
+          <section class="panel" data-results>
+            <h2>Latest result</h2>
+          </section>
+        </aside>
+      </div>`;
+
+    // Calibrate reuses the original button's wiring (and its offer marker) rather than a
+    // second path into the calibration session.
+    const original = document.querySelector<HTMLButtonElement>("#calibrate")!;
+    const calibrate = this.root.querySelector<HTMLButtonElement>("[data-calibrate]")!;
+    calibrate.onclick = () => original.click();
+    const syncLabel = () => (calibrate.textContent = original.textContent?.replace("•", "").trim() ?? "Calibrate");
+    const syncOffer = () => calibrate.classList.toggle("offer", original.textContent?.includes("•") ?? false);
+    new MutationObserver(() => { syncLabel(); syncOffer(); }).observe(original, { childList: true, characterData: true, subtree: true });
+    syncOffer();
+
+    this.toggleBtn.className = "switch";
+    this.toggleBtn.setAttribute("role", "switch");
+    this.toggleBtn.innerHTML = `<span class="switch-track"><span class="switch-thumb"></span></span><span>Adaptive</span>`;
     // Any manual action ends a study in progress, so its remaining steps cannot resume later.
     this.toggleBtn.onclick = () => { this.study = null; this.setAdaptive(!this.adaptive); };
-    (Object.keys(TASK_NAMES) as TaskId[]).forEach((id) => button(TASK_NAMES[id], () => { this.study = null; this.startTask(id); }));
-    button("Run study", () => this.startStudy());
-    button("Export results", () => download(`attune-sessions-${Date.now()}.json`, loadSessions()));
+    this.root.querySelector(".app-bar-actions")!.prepend(this.toggleBtn);
+
+    const tablist = this.root.querySelector(".tabs")!;
+    (Object.keys(TASK_NAMES) as TaskId[]).forEach((id) => {
+      const t = document.createElement("button");
+      // Toggle buttons, not ARIA tabs: each starts a task, and there are no tab panels.
+      t.className = "seg";
+      t.setAttribute("aria-pressed", "false");
+      t.textContent = TASK_NAMES[id];
+      t.onclick = () => { this.study = null; this.startTask(id); };
+      tablist.append(t);
+      this.tabs.set(id, t);
+    });
+    const study = document.createElement("button");
+    study.className = "btn btn-primary";
+    study.textContent = "Run study";
+    study.onclick = () => this.startStudy();
+    this.root.querySelector(".ws-head-actions")!.append(study);
 
     this.arena.className = "control-arena";
     this.cursor.className = "control-cursor";
-    this.root.append(this.arena, this.status);
-    this.arena.append(this.cursor);
+    this.cursor.hidden = true; // until a hand is seen
+    this.empty.className = "arena-empty";
+    this.empty.innerHTML = `<h2>Choose a task to begin</h2>
+      <p>Move the cursor with your hand and pinch to select. A fist cancels a drag. The mouse works too.</p>
+      <p>New here? Press <strong>Calibrate</strong> first so Attune learns your hand.</p>`;
+    this.arena.append(this.empty, this.cursor);
+    this.root.querySelector(".ws-body")!.append(this.arena);
     this.status.className = "control-status";
     this.status.setAttribute("aria-live", "polite");
+    this.root.querySelector(".ws-foot")!.append(this.status);
+
+    const chips = this.root.querySelector(".chips")!;
+    ([["present", "Hand"], ["pinching", "Pinch"], ["erasing", "Fist"]] as const).forEach(([k, label]) => {
+      const c = document.createElement("span");
+      c.className = "chip";
+      c.innerHTML = `<span class="chip-dot"></span>${label}`;
+      chips.append(c);
+      this.chips.set(k, c);
+    });
+
+    const [profilePanel, resultsPanel] = this.root.querySelectorAll<HTMLElement>(".panel");
+    profilePanel.append(this.profileList);
+    this.resultLine.className = "result-line";
+    this.resultLine.textContent = "No results yet.";
+    const exportBtn = document.createElement("button");
+    exportBtn.className = "btn btn-ghost";
+    exportBtn.textContent = "Export results (JSON)";
+    exportBtn.onclick = () => download(`attune-sessions-${Date.now()}.json`, loadSessions());
+    resultsPanel.append(this.resultLine, exportBtn);
 
     let mouseDown = false;
     const at = (e: MouseEvent) => {
@@ -322,10 +415,34 @@ export class ControlSurface {
     this.arena.addEventListener("mousemove", (e) => mouseDown && this.task?.move(at(e), performance.now()));
     window.addEventListener("mouseup", (e) => { if (mouseDown) this.task?.release(at(e), performance.now()); mouseDown = false; });
 
-    document.querySelector("#stage")!.append(this.root);
+    document.body.append(this.root);
     window.addEventListener("resize", () => this.task?.layout());
     this.setAdaptive(false);
-    this.status.textContent = "Pick a task, or Run study. Pinch (or click) to select; a fist cancels a drag.";
+    this.status.textContent = "Pick a task above, or Run study to go through all three with Adaptive off and on.";
+  }
+
+  /** Rebuilds the profile card from storage; call after calibration finishes. */
+  refreshProfile(): void {
+    const p = currentProfile();
+    if (this.adaptive) {
+      this.profile = p;
+      setMinCutoff(p.minCutoff);
+    }
+    const calibrated = loadMotion() !== null;
+    const rows: [string, string][] = calibrated
+      ? [
+          ["Select by", p.selection === "pinch" ? "Pinch" : `Holding still (${(p.dwellMs / 1000).toFixed(1)}s)`],
+          ["Smoothing", p.minCutoff >= 0.999 ? "Standard" : "Increased"],
+          ["Cursor reach", `${Math.round((p.reach.x1 - p.reach.x0) * 100)}% × ${Math.round((p.reach.y1 - p.reach.y0) * 100)}% of view`],
+          ["Smallest target", `${Math.round(p.minTarget * 100)}% of height`],
+        ]
+      : [["Status", "Not calibrated yet"]];
+    this.profileList.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  }
+
+  /** Live gesture chips; runs every frame, including during calibration. */
+  signals(input: HandInput): void {
+    for (const [k, c] of this.chips) c.classList.toggle("on", input[k] === true);
   }
 
   setActive(on: boolean): void {
@@ -342,9 +459,9 @@ export class ControlSurface {
     this.profile = on ? currentProfile() : DEFAULT_PROFILE;
     if (on) setMinCutoff(this.profile.minCutoff);
     else resetMinCutoff();
-    this.toggleBtn.textContent = on ? "Adaptive: on" : "Adaptive: off";
-    this.toggleBtn.classList.toggle("on", on);
+    this.toggleBtn.setAttribute("aria-checked", String(on));
     this.stopTask();
+    this.refreshProfile();
   }
 
   private stopTask(): void {
@@ -352,11 +469,15 @@ export class ControlSurface {
     this.task = null;
     this.taskId = null;
     this.dwellHolding = false;
+    this.empty.hidden = false;
+    for (const t of this.tabs.values()) t.setAttribute("aria-pressed", "false");
   }
 
   private startTask(id: TaskId): void {
     this.stopTask();
     this.taskId = id;
+    this.empty.hidden = true;
+    this.tabs.get(id)!.setAttribute("aria-pressed", "true");
     this.startedAt = new Date().toISOString();
     const done: Done = (r) => this.finish(r);
     this.task =
@@ -412,6 +533,7 @@ export class ControlSurface {
         : session.task === "scroll"
           ? `${(s.timeMs / 1000).toFixed(1)}s, ${s.grabs} grabs, ${Math.round(s.overshootPx)}px overshoot`
           : `${(s.timeMs / 1000).toFixed(1)}s, ${s.dropsOutside} missed drops, ${s.cancels} cancels`;
+    this.resultLine.innerHTML = `<strong>${TASK_NAMES[session.task]}</strong> · ${session.condition}<br>${line}`;
     this.stopTask();
     if (this.study && this.study.steps.length) {
       this.status.textContent = `Saved (${line}). Next task starting…`;
@@ -420,7 +542,7 @@ export class ControlSurface {
     }
     const finishedStudy = this.study !== null;
     this.study = null;
-    this.status.textContent = `${TASK_NAMES[session.task]}, ${session.condition}: ${line}. Saved.${finishedStudy ? " Study complete — Export results." : ""}`;
+    this.status.textContent = finishedStudy ? "Study complete. Export the results from the sidebar." : "Saved. Pick another task, or run it again.";
   }
 
   /** Per frame, while the surface is showing. */

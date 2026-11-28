@@ -51,6 +51,8 @@ async function boot(): Promise<void> {
       const stage = document.querySelector<HTMLDivElement>("#stage");
       if (stage) {
         stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+        // The Control mode camera tile must match too, or the overlay misaligns the same way.
+        document.documentElement.style.setProperty("--cam-aspect", `${video.videoWidth} / ${video.videoHeight}`);
       }
     }
 
@@ -199,6 +201,8 @@ async function boot(): Promise<void> {
     sketch = next;
     document.body.dataset.mode = sketch ? "sketch" : "control";
     control.setActive(!sketch);
+    // After the mode's CSS applies: the overlay canvas changes size between the two modes.
+    overlay.setStyle(sketch ? "debug" : "hand");
   };
   window.addEventListener("hashchange", applyMode);
   applyMode();
@@ -236,6 +240,7 @@ async function boot(): Promise<void> {
     calibrationUI.render(calibState);
     if (wasCalibrating && !calibration.isActive) {
       refreshCalibrationOffer();
+      control.refreshProfile();
       suppressDraw = true;
     }
     if (!calibration.isActive) {
@@ -264,7 +269,7 @@ async function boot(): Promise<void> {
       });
     }
 
-    testPanel?.update(input);
+    if (!sketch) control.signals(input);
 
     overlay.draw(landmarks, {
       fps,
