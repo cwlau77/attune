@@ -432,7 +432,7 @@ body[data-mode="control"] #overlay { z-index: 3; display: block; }
   pointer-events: none;
   transition: background 150ms var(--ease), border-color 150ms var(--ease);
 }
-.control-target.current { background: var(--indigo-soft); border-color: var(--indigo); box-shadow: 0 0 0 4px var(--indigo-soft); }
+.control-target.current { background: var(--indigo-soft); border-color: var(--indigo); border-width: 2px; }
 
 /* Cursor: a navy ring whose indigo fill shows dwell progress (--dwell 0..1). */
 .control-cursor {
@@ -587,7 +587,8 @@ body[data-mode="control"] #calibration {
 #calib-instruction { margin: 0 0 1.25rem; color: var(--ink-2); font-size: 1rem; line-height: 1.45; }
 #calib-progress { height: 4px; border-radius: 2px; background: var(--canvas-sunk); overflow: hidden; }
 #calib-bar { display: block; height: 100%; width: 0%; background: var(--indigo); transition: width 80ms linear; }
-/* Waiting for the pose: a plain line with a breathing dot, not shimmering gradient text. */
+/* Waiting for the pose: a plain labelled line with a static dot. No pulse: the label already
+   says it is waiting, and the progress bar starting is the live signal. */
 #calib-ready { display: flex; align-items: center; gap: 0.5rem; margin: 0.75rem 0 0; color: var(--ink-2); font-size: 0.875rem; }
 #calib-ready[hidden] { display: none; }
 #calib-ready::before {
@@ -596,9 +597,7 @@ body[data-mode="control"] #calibration {
   height: 8px;
   border-radius: 50%;
   background: var(--indigo);
-  animation: calib-breathe 1.4s var(--ease) infinite alternate;
 }
-@keyframes calib-breathe { from { opacity: 0.35; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
 #calib-error { margin: 1rem 0 0; color: var(--danger); font-size: 0.875rem; line-height: 1.4; }
 #calib-nohand { margin: 0.6rem 0 0; color: var(--ink-3); font-size: 0.875rem; }
 #calib-skip {
@@ -681,5 +680,4 @@ body[data-mode="sketch"] #test-panel { top: var(--gap); bottom: auto; width: 300
 
 @media (prefers-reduced-motion: reduce) {
   #control *, #test-panel *, #calibration * { transition: none !important; }
-  #calib-ready::before { animation: none; }
 }
