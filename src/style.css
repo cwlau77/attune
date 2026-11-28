@@ -204,3 +204,54 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .shiny { animation: none; color: #c9ced8; background: none; }
 }
+
+/* ?diag test panel. Same palette as the control clusters; solid background rather than
+   backdrop-filter for the same reason as #calib-panel. */
+#test-panel {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 30;
+  width: 13.5rem;
+  padding: 0.75rem;
+  border-radius: 14px;
+  background: #14161c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e8e6ef;
+  font: 0.8rem ui-sans-serif, system-ui, -apple-system, sans-serif;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+#test-panel h3 {
+  margin: 0.6rem 0 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b90a0;
+}
+#test-panel h3:first-child { margin-top: 0; }
+#test-panel .signals { display: flex; gap: 0.3rem; }
+#test-panel .signal {
+  flex: 1;
+  padding: 0.3rem 0;
+  border-radius: 999px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.06);
+  color: #8b90a0;
+  transition: background 80ms, color 80ms;
+}
+#test-panel .signal.on { background: #ffcc33; color: #14161c; font-weight: 600; }
+#test-panel .group { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; }
+#test-panel button {
+  padding: 0.4rem 0.5rem;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#test-panel button:hover { background: rgba(255, 255, 255, 0.14); }
+#test-panel button:focus-visible { outline: 2px solid #ffcc33; outline-offset: 1px; }
+#test-panel .status { margin: 0.6rem 0 0; min-height: 2.4em; color: #c9ced8; line-height: 1.3; }

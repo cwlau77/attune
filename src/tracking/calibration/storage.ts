@@ -5,7 +5,7 @@ import { GESTURES } from "./descriptors";
 
 // Legacy key from the Air-Draw era, kept on purpose: renaming it would orphan every
 // saved calibration profile and silently re-launch the wizard. See CLAUDE.md section 5 (Attune pivot).
-const KEY = "air-draw.calibration";
+export const KEY = "air-draw.calibration";
 const SCHEMA = 1;
 
 export interface StoredGesture {

@@ -12,6 +12,8 @@ import { StrokeManager } from "./scene/strokeManager";
 import { initControls } from "./ui/controls";
 import { initToolbar } from "./ui/toolbar";
 import { PinchDiagnostics } from "./ui/diagnostics";
+import { initTestPanel } from "./ui/testPanel";
+import type { HandInput } from "./tracking/types";
 import { verifyFixture } from "./tracking/calibration/derive";
 import {
   loadProfile,
@@ -135,6 +137,7 @@ async function boot(): Promise<void> {
   // would leave it permanently on and gate nothing.
   const diagEnabled = new URLSearchParams(window.location.search).has("diag");
   const diagnostics = diagEnabled ? new PinchDiagnostics() : null;
+  let updateTestPanel: ((input: HandInput) => void) | null = null;
   if (diagnostics) {
     // Debug handle for console use: attuneDiag.sample("right-pinched"), .stats(), .reset()
     (window as any).attuneDiag = diagnostics;
@@ -149,6 +152,7 @@ async function boot(): Promise<void> {
       applyProfile,
     };
     console.log("[attune] calibration: attuneCalib.verify()");
+    updateTestPanel = initTestPanel(diagnostics);
   }
 
   initControls({
@@ -227,6 +231,8 @@ async function boot(): Promise<void> {
         fistSmoothed: handInput.smoothedFistRatio,
       });
     }
+
+    updateTestPanel?.(input);
 
     overlay.draw(landmarks, {
       fps,

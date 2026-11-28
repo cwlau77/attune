@@ -204,21 +204,30 @@ export class PinchDiagnostics {
     console.table(summarizeFist(this.buffer));
   }
 
-  async sample(label: string, durationMs = 3000): Promise<void> {
+  async sample(label: string, durationMs = 3000) {
     console.log(`[attune] measuring ${label} for ${(durationMs / 1000).toFixed(1)}s...`);
     const start = performance.now();
     await new Promise<void>((resolve) => setTimeout(resolve, durationMs));
     const end = performance.now();
     const windowSamples = this.buffer.filter((s) => s.t >= start && s.t <= end);
-    console.log(`[attune] results for "${label}" (${windowSamples.length} samples):`);
+    const result = {
+      label,
+      samples: windowSamples.length,
+      raw: summarize(windowSamples),
+      smoothed: summarizeSmoothed(windowSamples),
+      depth: summarizeDepth(windowSamples),
+      fist: summarizeFist(windowSamples),
+    };
+    console.log(`[attune] results for "${label}" (${result.samples} samples):`);
     console.log("[attune] raw:");
-    console.table(summarize(windowSamples));
+    console.table(result.raw);
     console.log("[attune] smoothed:");
-    console.table(summarizeSmoothed(windowSamples));
+    console.table(result.smoothed);
     console.log("[attune] depth:");
-    console.table(summarizeDepth(windowSamples));
+    console.table(result.depth);
     console.log("[attune] fist:");
-    console.table(summarizeFist(windowSamples));
+    console.table(result.fist);
+    return result;
   }
 
   reset(): void {
