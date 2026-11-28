@@ -1,6 +1,7 @@
 import { KEY } from "../tracking/calibration/storage";
 import { verifyFixture } from "../tracking/calibration/derive";
 import { verifyMotion } from "../tracking/calibration/motion";
+import { verifyAdapt } from "../adapt/derive";
 import type { HandInput } from "../tracking/types";
 import type { PinchDiagnostics } from "./diagnostics";
 import type { Recorder, Recording, ReplayTracker } from "../tracking/replay";
@@ -73,7 +74,7 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
     rewrite(JSON.stringify(p));
   });
   button("checks", "6 · Check fixture", () => {
-    status.textContent = verifyFixture() && verifyMotion() ? "Fixture: PASS" : "Fixture: FAIL (details in console)";
+    status.textContent = [verifyFixture(), verifyMotion(), verifyAdapt()].every(Boolean) ? "Fixture: PASS" : "Fixture: FAIL (details in console)";
   });
 
   // Measure someone's hand and copy the numbers to paste back.

@@ -1,4 +1,5 @@
-import { ONE_EURO_MIN_CUTOFF, ONE_EURO_BETA, ONE_EURO_D_CUTOFF } from "../config";
+import { ONE_EURO_BETA, ONE_EURO_D_CUTOFF } from "../config";
+import { getMinCutoff } from "./smoothingStore";
 
 /** Smoothing factor for a given cutoff frequency and timestep. */
 function alpha(cutoffHz: number, dtSeconds: number): number {
@@ -12,8 +13,9 @@ export class OneEuroFilter {
   private lastDerivative = 0;
   private lastTimeMs: number | null = null;
 
+  /** minCutoff omitted = read the runtime smoothing store on every sample. */
   constructor(
-    private minCutoff = ONE_EURO_MIN_CUTOFF,
+    private minCutoff?: number,
     private beta = ONE_EURO_BETA,
     private dCutoff = ONE_EURO_D_CUTOFF,
   ) {}
@@ -40,7 +42,7 @@ export class OneEuroFilter {
     const aD = alpha(this.dCutoff, dt);
     this.lastDerivative = aD * derivative + (1 - aD) * this.lastDerivative;
 
-    const cutoff = this.minCutoff + this.beta * Math.abs(this.lastDerivative);
+    const cutoff = (this.minCutoff ?? getMinCutoff()) + this.beta * Math.abs(this.lastDerivative);
     const a = alpha(cutoff, dt);
     this.lastValue = a * value + (1 - a) * this.lastValue;
     return this.lastValue;

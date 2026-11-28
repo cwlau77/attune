@@ -16,6 +16,7 @@ import { initTestPanel } from "./ui/testPanel";
 import { Recorder, ReplayTracker } from "./tracking/replay";
 import { verifyFixture } from "./tracking/calibration/derive";
 import { verifyMotion, loadMotion } from "./tracking/calibration/motion";
+import { currentProfile, verifyAdapt } from "./adapt/derive";
 import {
   loadProfile,
   saveGesture,
@@ -158,6 +159,7 @@ async function boot(): Promise<void> {
       applyProfile,
     };
     console.log("[attune] calibration: attuneCalib.verify()");
+    (window as any).attuneAdapt = { verify: verifyAdapt, profile: currentProfile };
     testPanel = initTestPanel(diagnostics, recorder!, replay!);
   }
 
