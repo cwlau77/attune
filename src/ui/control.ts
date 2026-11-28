@@ -302,10 +302,11 @@ export class ControlSurface {
     this.root.innerHTML = `
       <header class="app-bar">
         <a class="brand" href="#" aria-label="Attune home">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".35"/>
-            <circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7"/>
-            <circle cx="12" cy="12" r="2" fill="var(--accent)"/>
+          <!-- The mark: a thumb and an index finger converging on one point, i.e. a pinch. -->
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M3 5.5C8 5 11.5 8 13.6 11.2"/>
+            <path d="M3 18.5C8 19 11.5 16 13.6 12.8"/>
+            <circle cx="17.6" cy="12" r="2.6" fill="currentColor" stroke="none"/>
           </svg>
           <span>Attune</span>
         </a>

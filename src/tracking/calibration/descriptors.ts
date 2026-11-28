@@ -39,24 +39,24 @@ export interface CalibratableGesture {
 export const GESTURES: CalibratableGesture[] = [
   {
     id: "pinch",
-    label: "Pinch to draw",
+    label: "Your pinch",
     ratio: pinchRatio,
     ratioVersion: 1,
     hasHardRelease: true,
     holdInstruction: "Touch your thumb and index finger together, and hold.",
-    tryItInstruction: "Now pinch to draw.",
+    tryItInstruction: "Now open your hand, then pinch once to try it.",
     separationHint:
       "That read about the same as your open hand — make sure your thumb and index finger actually touch.",
     fired: (input) => input.pinching,
   },
   {
     id: "fist",
-    label: "Fist to erase",
+    label: "Your fist",
     ratio: fistRatio,
     ratioVersion: 1,
     hasHardRelease: false,
     holdInstruction: "Close your hand into a fist, and hold.",
-    tryItInstruction: "Now make a fist to erase.",
+    tryItInstruction: "Now open your hand, then make a fist once to try it.",
     separationHint:
       "That read about the same as your open hand — curl all four fingers right in.",
     fired: (input) => input.erasing,

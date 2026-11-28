@@ -374,7 +374,7 @@ export class CalibrationSession {
     return {
       active: this.active,
       phase: this.phase,
-      title: this.phase === "intro" ? "Setting up" : g.label,
+      title: this.phase === "intro" ? "Your open hand" : g.label,
       instruction,
       progress: Math.max(0, Math.min(1, progress)),
       error: this.error,

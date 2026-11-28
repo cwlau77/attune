@@ -121,7 +121,7 @@ export class DebugOverlay {
    * The lit hand: a translucent palm, glowing bones and bright fingertips, drawn in two
    * passes (a wide soft stroke, then a crisp core) rather than with canvas shadowBlur,
    * which is far more expensive per frame. The pinch point shows the actual gap between
-   * thumb and index as a ring that fills when the pinch registers; a fist tints the hand.
+   * thumb and index as a ring that lights indigo when the pinch registers; a fist tints it rose.
    */
   private drawHand(landmarks: { x: number; y: number }[] | null, info: DebugInfo): void {
     const { ctx, canvas } = this;
@@ -131,7 +131,8 @@ export class DebugOverlay {
     const p = (i: number) => ({ x: landmarks[i].x * W, y: landmarks[i].y * H });
     // Scale every stroke to the hand's on-screen size so a near or far hand looks alike.
     const scale = Math.hypot(p(5).x - p(17).x, p(5).y - p(17).y);
-    const tint = info.erasing ? "255, 122, 102" : "214, 226, 255";
+    // Cool white for the hand, rose for a fist; the pinch itself lights in the indigo family.
+    const tint = info.erasing ? "249, 107, 170" : "222, 228, 255";
     ctx.save();
     ctx.globalAlpha = this.presence;
     ctx.lineCap = ctx.lineJoin = "round";
@@ -172,13 +173,13 @@ export class DebugOverlay {
       const a = p(4), b = p(8);
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const r = Math.max(Math.hypot(a.x - b.x, a.y - b.y) / 2, scale * 0.08);
-      ctx.strokeStyle = info.pinching ? "rgba(255, 204, 51, 0.95)" : `rgba(${tint}, 0.45)`;
+      ctx.strokeStyle = info.pinching ? "rgba(185, 180, 255, 1)" : `rgba(${tint}, 0.45)`;
       ctx.lineWidth = scale * 0.035;
       ctx.beginPath();
       ctx.arc(mx, my, r, 0, Math.PI * 2);
       ctx.stroke();
       if (info.pinching) {
-        ctx.fillStyle = "rgba(255, 204, 51, 0.28)";
+        ctx.fillStyle = "rgba(102, 94, 253, 0.38)";
         ctx.beginPath();
         ctx.arc(mx, my, r * 1.9, 0, Math.PI * 2);
         ctx.fill();
