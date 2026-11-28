@@ -1,4 +1,4 @@
-import type { Landmark } from "./handTracker";
+import type { Landmark } from "./landmarks";
 import {
   LM_INDEX_MCP,
   LM_PINKY_MCP,

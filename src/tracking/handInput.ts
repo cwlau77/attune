@@ -1,4 +1,4 @@
-import type { Landmark } from "./handTracker";
+import type { Landmark } from "./landmarks";
 import type { HandInput } from "./types";
 import { PinchDetector, FistDetector } from "./gestures";
 import { OneEuroFilter } from "./smoothing";

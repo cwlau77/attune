@@ -1,4 +1,4 @@
-import type { Landmark } from "./handTracker";
+import type { Landmark } from "./landmarks";
 import { median } from "./median";
 import {
   LM_THUMB_TIP,

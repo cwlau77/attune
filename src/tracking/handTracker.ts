@@ -1,27 +1,14 @@
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import { WASM_PATH, MODEL_PATH, DELEGATE, STALE_FRAME_TIMEOUT_MS } from "../config";
 import { ERROR_MESSAGES } from "../ui/errorDisplay";
+import type { HandTracker, Landmark } from "./landmarks";
 
-export interface Landmark {
-  x: number;
-  y: number;
-  z: number;
-}
+// Kept importable from here for existing callers; the types live in landmarks.ts so code that
+// never touches MediaPipe never has to reference this file.
+export type { HandTracker, Landmark };
 
 /** Thrown with a user-facing message already chosen. */
 export class TrackerError extends Error {}
-
-export interface HandTracker {
-  /** Returns 21 landmarks, or null if detection ran and found no hand, or if the video
-   *  has been stalled too long (see STALE_FRAME_TIMEOUT_MS) to keep trusting the cache. */
-  detect(video: HTMLVideoElement, nowMs: number): Landmark[] | null;
-  /** Handedness of the most recent detection, or null if no hand. Diagnostics only —
-   *  deliberately NOT part of HandInput. */
-  readonly handedness: string | null;
-  /** True when the most recent detect() ran detection on a new webcam frame, false when it
-   *  returned the cached result. Recording and measurement use only fresh frames. */
-  readonly fresh: boolean;
-}
 
 export async function createHandTracker(): Promise<HandTracker> {
   let landmarker: HandLandmarker;

@@ -1,4 +1,4 @@
-import type { Landmark } from "../handTracker";
+import type { Landmark } from "../landmarks";
 import { LANDMARK_ASPECT } from "../../config";
 import { percentile } from "../percentile";
 

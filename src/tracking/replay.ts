@@ -1,4 +1,4 @@
-import type { HandTracker, Landmark } from "./handTracker";
+import type { HandTracker, Landmark } from "./landmarks";
 import type { HandInput } from "./types";
 import { HandInputSource } from "./handInput";
 import type { GestureId, GestureThresholds } from "./thresholds";
