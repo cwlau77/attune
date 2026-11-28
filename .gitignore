@@ -11,3 +11,6 @@ AGENTS.md
 GEMINI.md
 docs/superpowers/
 .superpowers/
+
+# design-hook suppressions (local tooling)
+.impeccable/
