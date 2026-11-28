@@ -15,6 +15,7 @@ import { PinchDiagnostics } from "./ui/diagnostics";
 import { initTestPanel } from "./ui/testPanel";
 import { Recorder, ReplayTracker } from "./tracking/replay";
 import { verifyFixture } from "./tracking/calibration/derive";
+import { verifyMotion, loadMotion } from "./tracking/calibration/motion";
 import {
   loadProfile,
   saveGesture,
@@ -149,6 +150,8 @@ async function boot(): Promise<void> {
     );
     (window as any).attuneCalib = {
       verify: verifyFixture,
+      verifyMotion,
+      loadMotion,
       loadProfile,
       saveGesture,
       markSkipped,
@@ -207,7 +210,7 @@ async function boot(): Promise<void> {
     cursor.scale.set(r, r, r);
 
     const wasCalibrating = calibration.isActive;
-    const calibState = calibration.update(landmarks, input, now);
+    const calibState = calibration.update(landmarks, input, now, source.fresh);
     calibrationUI.render(calibState);
     if (wasCalibrating && !calibration.isActive) {
       refreshCalibrationOffer();

@@ -4,8 +4,10 @@ import type { GestureId, GestureThresholds } from "../thresholds";
 import { getThresholds, setThresholds } from "../thresholds";
 import type { CalibratableGesture } from "./descriptors";
 import { GESTURES } from "./descriptors";
-import { summarize, derive, validate, MIN_SEPARATION } from "./derive";
+import { summarize, derive, validate, MIN_SEPARATION, MIN_PRESENCE } from "./derive";
 import { saveGesture, markSkipped } from "./storage";
+import type { Point } from "./motion";
+import { tipPoint, summarizeStill, summarizeSweep, saveMotion, MAX_STILL_P95, MIN_REACH_W, MIN_REACH_H } from "./motion";
 
 /** Valid samples per capture window. The count matches attuneDiag.sample()'s 90-sample
  *  default, which produced the reference measurements — but these are counted per RENDER
@@ -21,8 +23,11 @@ const TRY_IT_TIMEOUT_MS = 10000;
  *  and looped. "In the pose" for a hold means the ratio sits clearly below this person's
  *  own open-hand median (measured by the intro), which needs no thresholds yet. */
 const READY_MS = 500;
+/** Hold-still and sweep durations, in wall-clock time over fresh webcam frames. */
+const STILL_MS = 3000;
+const SWEEP_MS = 5000;
 
-export type Phase = "intro" | "hold" | "tryIt" | "done";
+export type Phase = "intro" | "hold" | "tryIt" | "still" | "sweep" | "done";
 
 /** UI-shaped by design: ui/calibration.ts renders this without ever touching landmarks,
  *  the same split HandInputSource keeps. */
@@ -71,6 +76,11 @@ export class CalibrationSession {
   private tryItArmed = false;
   private error: string | null = null;
   private previous: GestureThresholds | null = null;
+  /** A full run (not `start(only)`) ends with the hold-still and sweep captures. */
+  private fullRun = false;
+  /** Tip positions on fresh frames, for the still and sweep captures. */
+  private points: Point[] = [];
+  private stillResult: ReturnType<typeof summarizeStill> | null = null;
 
   get isActive(): boolean {
     return this.active;
@@ -83,6 +93,8 @@ export class CalibrationSession {
     this.phase = "intro";
     const onlyIndex = only ? GESTURES.findIndex((g) => g.id === only) : -1;
     this.queue = onlyIndex >= 0 ? [onlyIndex] : GESTURES.map((_, i) => i);
+    this.fullRun = onlyIndex < 0;
+    this.stillResult = null;
     this.lastIndex = this.queue[0];
     this.guardTrips = 0;
     this.error = null;
@@ -105,6 +117,7 @@ export class CalibrationSession {
 
   private resetWindow(): void {
     this.closed = [];
+    this.points = [];
     this.framesSeen = 0;
     this.windowStart = 0;
     this.readySince = 0;
@@ -118,11 +131,35 @@ export class CalibrationSession {
     this.previous = null;
   }
 
-  update(landmarks: Landmark[] | null, input: HandInput, nowMs: number): CalibrationState {
+  /** Gate before every capture window: true while still waiting for the hand to have been
+   *  in the pose for READY_MS. Starts the window the moment it has. */
+  private waiting(inPose: boolean, nowMs: number): boolean {
+    if (!inPose) this.readySince = 0;
+    else if (this.readySince === 0) this.readySince = nowMs;
+    if (!inPose || nowMs - this.readySince < READY_MS) return true;
+    this.windowStart = nowMs;
+    return false;
+  }
+
+  /** `fresh` is false when the tracker returned cached landmarks; the still and sweep
+   *  captures measure position, so they sample fresh frames only. */
+  update(landmarks: Landmark[] | null, input: HandInput, nowMs: number, fresh = true): CalibrationState {
     if (!this.active) return IDLE;
 
     const g = this.current();
     const present = landmarks !== null;
+
+    if (this.phase === "still" || this.phase === "sweep") {
+      if (this.windowStart === 0 && this.waiting(present, nowMs)) return this.snapshot(present, 0, true);
+      if (fresh) {
+        this.framesSeen++;
+        if (landmarks) this.points.push(tipPoint(landmarks));
+      }
+      const duration = this.phase === "still" ? STILL_MS : SWEEP_MS;
+      const progress = (nowMs - this.windowStart) / duration;
+      if (progress >= 1) this.finishMotion();
+      return this.snapshot(present, progress);
+    }
 
     if (this.phase === "intro" || this.phase === "hold") {
       if (this.windowStart === 0) {
@@ -130,10 +167,7 @@ export class CalibrationSession {
           landmarks !== null &&
           (this.phase === "intro" ||
             g.ratio(landmarks) < summarize([], this.open.get(g.id)!).openP50 / MIN_SEPARATION);
-        if (!inPose) this.readySince = 0;
-        else if (this.readySince === 0) this.readySince = nowMs;
-        if (!inPose || nowMs - this.readySince < READY_MS) return this.snapshot(present, 0, true);
-        this.windowStart = nowMs;
+        if (this.waiting(inPose, nowMs)) return this.snapshot(present, 0, true);
       }
       this.framesSeen++;
       if (landmarks) {
@@ -266,6 +300,12 @@ export class CalibrationSession {
     const finished = this.queue.shift();
     if (finished !== undefined) this.lastIndex = finished;
     if (this.queue.length === 0) {
+      if (this.fullRun) {
+        this.error = null;
+        this.phase = "still";
+        this.resetWindow();
+        return;
+      }
       this.phase = "done";
       this.active = false;
       return;
@@ -275,7 +315,55 @@ export class CalibrationSession {
     this.resetWindow();
   }
 
+  private finishMotion(): void {
+    const presence = this.framesSeen > 0 ? this.points.length / this.framesSeen : 0;
+    if (presence < MIN_PRESENCE || this.points.length < 10) {
+      this.error = "I lost sight of your hand — keep it in view of the camera.";
+      this.resetWindow();
+      return;
+    }
+    if (this.phase === "still") {
+      const s = summarizeStill(this.points);
+      if (s.p95Deviation > MAX_STILL_P95) {
+        console.warn(`[attune] calibration still failed: p95 ${s.p95Deviation.toFixed(3)}`);
+        this.error = "Your hand moved a lot — rest it in one place and let it settle.";
+        this.resetWindow();
+        return;
+      }
+      this.stillResult = s;
+      this.error = null;
+      this.phase = "sweep";
+      this.resetWindow();
+      return;
+    }
+    const reach = summarizeSweep(this.points);
+    if (reach.x1 - reach.x0 < MIN_REACH_W || reach.y1 - reach.y0 < MIN_REACH_H) {
+      console.warn(`[attune] calibration sweep failed: box ${JSON.stringify(reach)}`);
+      this.error = "Move your hand a little further around the area you can reach comfortably.";
+      this.resetWindow();
+      return;
+    }
+    saveMotion({ ...this.stillResult!, reach });
+    this.phase = "done";
+    this.active = false;
+  }
+
   private snapshot(handPresent: boolean, progress: number, settling = false): CalibrationState {
+    if (this.phase === "still" || this.phase === "sweep") {
+      const still = this.phase === "still";
+      return {
+        active: this.active,
+        phase: this.phase,
+        title: still ? "Hold still" : "Your comfortable area",
+        instruction: still
+          ? "Rest your hand where it's comfortable, open and relaxed, and keep it there."
+          : "Slowly move your hand around the area you can reach without stretching.",
+        progress: Math.max(0, Math.min(1, progress)),
+        error: this.error,
+        handPresent,
+        settling,
+      };
+    }
     const g = this.current();
     const instruction =
       this.phase === "intro"
