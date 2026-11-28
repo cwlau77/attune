@@ -4,7 +4,7 @@ import type { GestureId, GestureThresholds } from "../thresholds";
 import { getThresholds, setThresholds } from "../thresholds";
 import type { CalibratableGesture } from "./descriptors";
 import { GESTURES } from "./descriptors";
-import { summarize, derive, validate } from "./derive";
+import { summarize, derive, validate, MIN_SEPARATION } from "./derive";
 import { saveGesture, markSkipped } from "./storage";
 
 /** Valid samples per capture window. The count matches attuneDiag.sample()'s 90-sample
@@ -16,6 +16,11 @@ const WINDOW_SAMPLES = 90;
  *  it, which the presence check then reports. */
 const WINDOW_CEILING_MS = 15000;
 const TRY_IT_TIMEOUT_MS = 10000;
+/** How long the hand must stay in the pose before a capture window starts. Without a gate
+ *  a hold captured the transition from the previous pose, failed, restarted mid-transition,
+ *  and looped. "In the pose" for a hold means the ratio sits clearly below this person's
+ *  own open-hand median (measured by the intro), which needs no thresholds yet. */
+const READY_MS = 500;
 
 export type Phase = "intro" | "hold" | "tryIt" | "done";
 
@@ -30,11 +35,13 @@ export interface CalibrationState {
   progress: number;
   error: string | null;
   handPresent: boolean;
+  /** True during the settle delay at the start of a capture window: nothing is measured yet. */
+  settling: boolean;
 }
 
 const IDLE: CalibrationState = {
   active: false, phase: "intro", title: "", instruction: "",
-  progress: 0, error: null, handPresent: false,
+  progress: 0, error: null, handPresent: false, settling: false,
 };
 
 export class CalibrationSession {
@@ -52,7 +59,10 @@ export class CalibrationSession {
   private open = new Map<GestureId, number[]>();
   private closed: number[] = [];
   private framesSeen = 0;
+  /** When the capture window began; 0 while still waiting for the hand to get into the pose. */
   private windowStart = 0;
+  /** When the hand most recently entered the pose; 0 when it is out of it. */
+  private readySince = 0;
   private tryItDeadline = 0;
   /** A try-it only counts once a NON-fired frame has been seen since entering the phase.
    *  Without it the pose held through the capture window is still held on the next frame,
@@ -97,6 +107,7 @@ export class CalibrationSession {
     this.closed = [];
     this.framesSeen = 0;
     this.windowStart = 0;
+    this.readySince = 0;
   }
 
   /** Restores the thresholds that were live before a failed try-it. */
@@ -109,12 +120,21 @@ export class CalibrationSession {
 
   update(landmarks: Landmark[] | null, input: HandInput, nowMs: number): CalibrationState {
     if (!this.active) return IDLE;
-    if (this.windowStart === 0) this.windowStart = nowMs;
 
     const g = this.current();
     const present = landmarks !== null;
 
     if (this.phase === "intro" || this.phase === "hold") {
+      if (this.windowStart === 0) {
+        const inPose =
+          landmarks !== null &&
+          (this.phase === "intro" ||
+            g.ratio(landmarks) < summarize([], this.open.get(g.id)!).openP50 / MIN_SEPARATION);
+        if (!inPose) this.readySince = 0;
+        else if (this.readySince === 0) this.readySince = nowMs;
+        if (!inPose || nowMs - this.readySince < READY_MS) return this.snapshot(present, 0, true);
+        this.windowStart = nowMs;
+      }
       this.framesSeen++;
       if (landmarks) {
         if (this.phase === "intro") {
@@ -187,6 +207,7 @@ export class CalibrationSession {
       } else if (nowMs > this.tryItDeadline) {
         // Also the exit for a pose held unbroken from the capture window: never armed,
         // so it never accepts, and the timeout sends it back for a fresh measurement.
+        console.warn(`[attune] calibration ${g.id} try-it timed out (armed ${this.tryItArmed})`);
         this.rollback();
         this.error = "That didn't register — let's measure it again.";
         this.phase = "hold";
@@ -203,6 +224,15 @@ export class CalibrationSession {
     const d = summarize(this.closed, this.open.get(g.id)!);
     const t = derive(d, g.hasHardRelease);
     const failure = validate(d, presenceRatio, t);
+    if (failure) {
+      const r = (x: number) => +x.toFixed(3);
+      console.warn(
+        `[attune] calibration ${g.id} hold failed: ${failure}, presence ${r(presenceRatio)}, ` +
+          `closed p50 ${r(d.closedP50)} p95 ${r(d.closedP95)} n ${d.closedN}, ` +
+          `open p5 ${r(d.openP5)} p50 ${r(d.openP50)} min ${r(d.openMin)} n ${d.openN}, ` +
+          `derived on ${r(t.on)} off ${r(t.off)}`,
+      );
+    }
 
     if (failure === "presence") {
       this.error = "I lost sight of your hand — keep it in view of the camera.";
@@ -245,7 +275,7 @@ export class CalibrationSession {
     this.resetWindow();
   }
 
-  private snapshot(handPresent: boolean, progress: number): CalibrationState {
+  private snapshot(handPresent: boolean, progress: number, settling = false): CalibrationState {
     const g = this.current();
     const instruction =
       this.phase === "intro"
@@ -261,6 +291,7 @@ export class CalibrationSession {
       progress: Math.max(0, Math.min(1, progress)),
       error: this.error,
       handPresent,
+      settling,
     };
   }
 }

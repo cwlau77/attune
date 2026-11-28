@@ -150,6 +150,8 @@ body {
   place-items: center;
   z-index: 20;
 }
+/* display:grid above beats the UA's [hidden] rule, so without this the panel never hides. */
+#calibration[hidden] { display: none; }
 
 /* SOLID background, deliberately NOT backdrop-filter. The backdrop's blur(14px) on
    live video plus backdrop-filter on the control clusters are already two live GPU
@@ -186,3 +188,19 @@ body {
 #calib-error { margin: 16px 0 0; color: #ff8a95; font-size: 0.95rem; line-height: 1.4; }
 #calib-nohand { margin: 12px 0 0; color: #9aa3b2; font-size: 0.9rem; }
 #calib-skip { margin-top: 20px; }
+
+/* "Get ready" sweep during the calibration settle delay. Ported by hand from React Bits'
+   ShinyText (a gradient clipped to text, slid across) — CSS only, no React. */
+.shiny {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  background: linear-gradient(110deg, #9aa3b2 40%, #ffffff 50%, #9aa3b2 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shiny-sweep 1.6s linear infinite;
+}
+@keyframes shiny-sweep { to { background-position: -250% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .shiny { animation: none; color: #c9ced8; background: none; }
+}

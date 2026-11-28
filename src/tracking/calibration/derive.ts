@@ -64,7 +64,10 @@ export function derive(d: Distribution, hasHardRelease: boolean): GestureThresho
     d.closedP95 + (d.openP5 - d.closedP95) * GAP_FRACTION,
   );
   const t: GestureThresholds = { on, off };
-  if (hasHardRelease) t.hard = d.closedMax * M_HARD;
+  // Floored at off: a steady static pinch has a tiny closedMax (~0.15), which put hard far
+  // BELOW off and failed validation on every clean capture. The fixture's drawing-motion
+  // maxima (~0.5) clear the floor, so its derived values are unchanged.
+  if (hasHardRelease) t.hard = Math.max(d.closedMax, off) * M_HARD;
   return t;
 }
 
