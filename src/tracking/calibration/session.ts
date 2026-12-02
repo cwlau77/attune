@@ -9,7 +9,7 @@ import { saveGesture, markSkipped } from "./storage";
 import type { Point } from "./motion";
 import { median } from "../median";
 import { PINCH_MEDIAN_WINDOW } from "../../config";
-import { tipPoint, summarizeStill, summarizeSweep, saveMotion, MAX_STILL_P95, MIN_REACH_W, MIN_REACH_H } from "./motion";
+import { STILL_STEP, SWEEP_STEP, tipPoint, summarizeStill, summarizeSweep, saveMotion, MAX_STILL_P95, MIN_REACH_W, MIN_REACH_H } from "./motion";
 
 /** Intro and hold window length, wall-clock, sampling FRESH webcam frames only. It used to
  *  be 90 samples counted per render frame (~60fps), but detect() returns cached landmarks
@@ -392,14 +392,12 @@ export class CalibrationSession {
 
   private snapshot(handPresent: boolean, progress: number, settling = false): CalibrationState {
     if (this.phase === "still" || this.phase === "sweep") {
-      const still = this.phase === "still";
+      const step = this.phase === "still" ? STILL_STEP : SWEEP_STEP;
       return {
         active: this.active,
         phase: this.phase,
-        title: still ? "Hold still" : "Your comfortable area",
-        instruction: still
-          ? "Rest your hand where it's comfortable, open and relaxed, and keep it there."
-          : "Slowly move your hand around the area you can reach without stretching.",
+        title: step.title,
+        instruction: step.instruction,
         progress: Math.max(0, Math.min(1, progress)),
         error: this.error,
         handPresent,

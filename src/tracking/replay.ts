@@ -2,7 +2,7 @@ import type { HandTracker, Landmark } from "./landmarks";
 import type { HandInput } from "./types";
 import { HandInputSource } from "./handInput";
 import type { GestureId, GestureThresholds } from "./thresholds";
-import { getThresholds, setThresholds } from "./thresholds";
+import { snapshotThresholds, applyThresholds } from "./thresholds";
 
 /**
  * One RENDER frame. `lm` omitted means detect() returned its cached result (the webcam had
@@ -73,8 +73,9 @@ export class Recorder {
       version: 1,
       label,
       recordedAt: new Date().toISOString(),
-      thresholds: { pinch: { ...getThresholds("pinch") }, fist: { ...getThresholds("fist") } },
+      thresholds: snapshotThresholds(),
       marks: [],
+      cues: [],
       frames: [],
     };
     this.until = nowMs + ms;
@@ -82,6 +83,11 @@ export class Recorder {
 
   mark(nowMs: number, label: string): void {
     this.rec?.marks!.push({ t: nowMs, label });
+  }
+
+  /** Adds a scripted-task cue; the benchmark scores against these. */
+  cue(c: Cue): void {
+    this.rec?.cues!.push(c);
   }
 
   /** Ends the recording on the next push(), which returns it. */
@@ -105,12 +111,12 @@ export class Recorder {
       frame.hand = hand;
       if (world) frame.w = world;
     }
-    // Thresholds can change mid-recording when it includes calibration; replay needs the
-    // ones live at the END (the task part), and the marks say when they changed.
-    this.rec.thresholds = { pinch: { ...getThresholds("pinch") }, fist: { ...getThresholds("fist") } };
     this.rec.frames.push(frame);
     if (nowMs < this.until) return null;
     const done = this.rec;
+    // Thresholds can change mid-recording when it includes calibration; replay needs the
+    // ones live at the END (the task part), and the marks say when they changed.
+    done.thresholds = snapshotThresholds();
     this.rec = null;
     return done;
   }
@@ -137,6 +143,7 @@ export class ReplayTracker implements HandTracker {
     this.offset = NaN;
     this.last = null;
     this.lastHand = null;
+    this.lastWorld = null;
   }
 
   stop(): void {
@@ -181,9 +188,8 @@ export function replayOffline(
   jitter: Jitter | null = null,
   thresholds: Record<GestureId, GestureThresholds> = rec.thresholds,
 ): HandInput[] {
-  const saved = { pinch: { ...getThresholds("pinch") }, fist: { ...getThresholds("fist") } };
-  setThresholds("pinch", thresholds.pinch);
-  setThresholds("fist", thresholds.fist);
+  const saved = snapshotThresholds();
+  applyThresholds(thresholds);
   try {
     const source = new HandInputSource();
     let last: Landmark[] | null = null;
@@ -193,8 +199,7 @@ export function replayOffline(
       return snapshot(source.update(lm, f.t));
     });
   } finally {
-    setThresholds("pinch", saved.pinch);
-    setThresholds("fist", saved.fist);
+    applyThresholds(saved);
   }
 }
 

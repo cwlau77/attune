@@ -9,6 +9,16 @@ import { percentile } from "../percentile";
  */
 
 const KEY = "attune.motion";
+
+/** What setup shows for each capture. The landing page reuses these so its copy can't drift. */
+export const STILL_STEP = {
+  title: "Hold still",
+  instruction: "Rest your hand where it's comfortable, open and relaxed, and keep it there.",
+};
+export const SWEEP_STEP = {
+  title: "Your comfortable area",
+  instruction: "Slowly move your hand around the area you can reach without stretching.",
+};
 const SCHEMA = 1;
 
 export interface Point {

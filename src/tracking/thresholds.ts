@@ -46,6 +46,17 @@ export function resetThresholds(id: GestureId): void {
   active[id] = { ...defaults[id] };
 }
 
+/** A copy of every gesture's live thresholds. */
+export function snapshotThresholds(): Record<GestureId, GestureThresholds> {
+  return { pinch: { ...active.pinch }, fist: { ...active.fist } };
+}
+
+/** Replaces every gesture's live thresholds at once. */
+export function applyThresholds(all: Record<GestureId, GestureThresholds>): void {
+  setThresholds("pinch", all.pinch);
+  setThresholds("fist", all.fist);
+}
+
 export function defaultThresholds(id: GestureId): GestureThresholds {
   return { ...defaults[id] };
 }
