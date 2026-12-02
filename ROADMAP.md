@@ -15,7 +15,6 @@ The project is past the build stage and into the evidence stage. Most of what's 
 | M3 | **Run the benchmark on that corpus** and report the miss rate, false activations, flicker and engage time under the shipped, pooled and own thresholds, with N and 95% intervals. | Human (the runner is built) | This is the headline result. Report it whatever it shows (kill criterion K2). |
 | M4 | **Write up the case study:** problem, method, both baselines, results with CIs and N, limitations and prior art. It must also cover the negative result if a kill criterion trips. | Build | Without it the project has no finished output, and the README's "no results yet" stays true. |
 | M5 | **Deploy a public demo.** It's a static build, so Vercel, Netlify or GitHub Pages all work (`--base` for a subpath). Add the URL to the README and the repo description. | Human (one decision) + Build | Portfolio readers won't clone a repo to see it. |
-| M6 | **Choose a license.** | Human | A public repo with no license is all rights reserved, so nobody can reuse the core. |
 | M7 | **Record a 20–30 s screen capture of a real hand calibrating and pointing**, for the README and the landing page. | Human | The current images are rendered product UI. A real hand is the most convincing evidence the project can show. |
 | M8 | **Run the Sketch-mode regression check** after the calibration changes: draw, erase, undo and orbit, unchanged. | Human | Sketch is frozen, and any behaviour change there is a kill criterion (K6). |
 
@@ -42,6 +41,7 @@ The project is past the build stage and into the evidence stage. Most of what's 
 - Control surface: ISO 9241-9 pointing, scroll and drag, counterbalanced study, JSON export.
 - Reusable core (`src/core.ts`) with an enforced module boundary.
 - Landing page and app design system.
+- MIT license (2026-12-02).
 - 2026-12: calibration captures start and finish predictably. They sample the median-filtered ratio, bridge single-frame glitches, restart quietly when the hand leaves the pose, and show a hint when a pose never registers.
 
 ## Won't do, on purpose

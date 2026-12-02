@@ -128,4 +128,4 @@ Attune is a research prototype and a calibration module. It is not assistive tec
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now.
+[MIT](LICENSE).

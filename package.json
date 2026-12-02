@@ -16,7 +16,7 @@
     "type": "git",
     "url": "https://github.com/cwlau77/attune.git"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=20"
