@@ -4,6 +4,8 @@
 
 Webcam hand-gesture apps decide "is this a pinch?" by comparing a ratio against a fixed cut-off, and those cut-offs are usually tuned on the developer's own hands. Attune measures how *one person* pinches, makes a fist, holds still and reaches, in about 20 seconds. It then fits gesture thresholds, smoothing, cursor gain and target size to that person. It also includes the harness to test whether that actually beats fixed settings.
 
+**Live demo: [attune-eight-amber.vercel.app](https://attune-eight-amber.vercel.app)** (Chrome on desktop, with a webcam).
+
 ![Attune landing page](docs/images/landing.png)
 
 > **Status: built, not yet validated.** The calibration, adaptation, record/replay and benchmark code are all in place and pass desk checks on recorded and synthetic data. The evaluation still needs a corpus of at least eight people, which hasn't been recorded yet, so **there are no results yet**. They will be published whatever they show. See [ROADMAP.md](ROADMAP.md).
