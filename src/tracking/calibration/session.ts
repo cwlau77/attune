@@ -9,14 +9,13 @@ import { saveGesture, markSkipped } from "./storage";
 import type { Point } from "./motion";
 import { tipPoint, summarizeStill, summarizeSweep, saveMotion, MAX_STILL_P95, MIN_REACH_W, MIN_REACH_H } from "./motion";
 
-/** Valid samples per capture window. The count matches attuneDiag.sample()'s 90-sample
- *  default, which produced the reference measurements — but these are counted per RENDER
- *  frame (~60fps), and detect() returns cached landmarks on stale frames, so a real
- *  window runs about 1.5s rather than the 3s the same count buys at the webcam's ~30fps. */
-const WINDOW_SAMPLES = 90;
-/** Wall-clock ceiling on a window. Reaching it means the hand was absent for most of
- *  it, which the presence check then reports. */
-const WINDOW_CEILING_MS = 15000;
+/** Intro and hold window length, wall-clock, sampling FRESH webcam frames only. It used to
+ *  be 90 samples counted per render frame (~60fps), but detect() returns cached landmarks
+ *  between webcam frames, so every frame was counted about twice. 1.5s is what that count
+ *  ran to, so setup takes as long as before; each webcam frame now counts once (~45 at 30fps). */
+const HOLD_MS = 1500;
+/** Fewer fresh hand frames than this in a window reads as "lost sight", whatever the ratio. */
+const MIN_WINDOW_SAMPLES = 15;
 const TRY_IT_TIMEOUT_MS = 10000;
 /** How long the hand must stay in the pose before a capture window starts. Without a gate
  *  a hold captured the transition from the previous pose, failed, restarted mid-transition,
@@ -169,20 +168,23 @@ export class CalibrationSession {
             g.ratio(landmarks) < summarize([], this.open.get(g.id)!).openP50 / MIN_SEPARATION);
         if (this.waiting(inPose, nowMs)) return this.snapshot(present, 0, true);
       }
-      this.framesSeen++;
-      if (landmarks) {
-        if (this.phase === "intro") {
-          for (const other of GESTURES) this.open.get(other.id)!.push(other.ratio(landmarks));
-        } else {
-          this.closed.push(g.ratio(landmarks));
+      if (fresh) {
+        this.framesSeen++;
+        if (landmarks) {
+          if (this.phase === "intro") {
+            for (const other of GESTURES) this.open.get(other.id)!.push(other.ratio(landmarks));
+          } else {
+            this.closed.push(g.ratio(landmarks));
+          }
         }
       }
       const collected = this.phase === "intro" ? this.open.get(g.id)!.length : this.closed.length;
-      const timedOut = nowMs - this.windowStart > WINDOW_CEILING_MS;
+      const progress = (nowMs - this.windowStart) / HOLD_MS;
 
-      if (collected >= WINDOW_SAMPLES || timedOut) {
+      if (progress >= 1) {
         if (this.phase === "intro") {
-          if (collected < WINDOW_SAMPLES) {
+          const presence = this.framesSeen > 0 ? collected / this.framesSeen : 0;
+          if (presence < MIN_PRESENCE || collected < MIN_WINDOW_SAMPLES) {
             this.error = "I lost sight of your hand — keep it in view of the camera.";
             for (const other of GESTURES) this.open.set(other.id, []);
             this.resetWindow();
@@ -195,7 +197,7 @@ export class CalibrationSession {
           this.finishHold(g, nowMs);
         }
       }
-      return this.snapshot(present, collected / WINDOW_SAMPLES);
+      return this.snapshot(present, progress);
     }
 
     if (this.phase === "tryIt") {
@@ -254,7 +256,8 @@ export class CalibrationSession {
   }
 
   private finishHold(g: CalibratableGesture, nowMs: number): void {
-    const presenceRatio = this.framesSeen > 0 ? this.closed.length / this.framesSeen : 0;
+    const presenceRatio =
+      this.framesSeen > 0 && this.closed.length >= MIN_WINDOW_SAMPLES ? this.closed.length / this.framesSeen : 0;
     const d = summarize(this.closed, this.open.get(g.id)!);
     const t = derive(d, g.hasHardRelease);
     const failure = validate(d, presenceRatio, t);
