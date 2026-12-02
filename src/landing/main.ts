@@ -144,18 +144,6 @@ function frame(ms: number) {
 }
 requestAnimationFrame(frame);
 
-// The chart's bars draw once, the first time it is on screen.
-const chart = $<HTMLElement>("[data-chart]");
-new IntersectionObserver(
-  ([e], obs) => {
-    if (e.isIntersecting) {
-      chart.classList.add("is-in");
-      obs.disconnect();
-    }
-  },
-  { threshold: 0.4 },
-).observe(chart);
-
 if (lenis) lenis.on("scroll", onScroll);
 else addEventListener("scroll", onScroll, { passive: true });
 addEventListener("resize", updateSteps);

@@ -12,12 +12,12 @@
     <meta property="og:description" content="Fits webcam gesture thresholds, smoothing and target size to each person's hand, in about 20 seconds." />
     <meta property="og:type" content="website" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23533afd' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M3 5.5C8 5 11.5 8 13.6 11.2'/%3E%3Cpath d='M3 18.5C8 19 11.5 16 13.6 12.8'/%3E%3Ccircle cx='17.6' cy='12' r='2.6' fill='%23533afd' stroke='none'/%3E%3C/svg%3E" />
+    <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
-
     <header class="nav" data-nav>
       <div class="wrap nav-row">
+        <a class="skip" href="#main">Skip to content</a>
         <a class="brand" href="./" aria-label="Attune home">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <path d="M3 5.5C8 5 11.5 8 13.6 11.2" />
@@ -43,10 +43,8 @@
       <!-- HERO: shader band (hand-written WebGL, after React Bits' Grainient domain warp) + the
            product's own UI as live HTML. -->
       <section class="hero" id="top" data-enter>
-        <div class="hero-band" aria-hidden="true">
-          <canvas class="hero-gl" data-gradient></canvas>
-        </div>
-        <div class="wrap hero-grid">
+        <canvas class="hero-gl" data-gradient aria-hidden="true"></canvas>
+        <div class="wrap"><div class="hero-text hero-grid">
           <div class="hero-copy">
             <h1 class="hero-title" data-split>Hand-gesture calibration for webcam apps</h1>
             <p class="hero-sub">
@@ -61,7 +59,7 @@
           </div>
 
           <div class="hero-visual">
-            <div class="app-frame" aria-hidden="true">
+            <div class="app-frame" data-ui aria-hidden="true">
               <div class="af-bar">
                 <span class="af-mark"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5.5C8 5 11.5 8 13.6 11.2"/><path d="M3 18.5C8 19 11.5 16 13.6 12.8"/><circle cx="17.6" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>Attune</span>
                 <span class="af-tabs"><b>Control</b><i>Sketch</i></span>
@@ -77,20 +75,20 @@
                 <div class="af-side">
                   <div class="af-cam"><svg class="hand" viewBox="0 0 100 100" data-hand="hero"></svg></div>
                   <div class="af-chips"><span class="on">Hand</span><span data-pinch-chip>Pinch</span><span>Fist</span></div>
+                  <div class="float-card">
+                    <p class="fc-title">Pinch thresholds</p>
+                    <p class="fc-sub">Right hand, calibrated</p>
+                    <dl class="fc-rows">
+                      <div><dt>Engage</dt><dd><s>0.22</s> 0.20</dd></div>
+                      <div><dt>Release</dt><dd><s>0.40</s> 0.30</dd></div>
+                      <div><dt>Hard release</dt><dd><s>0.58</s> 0.58</dd></div>
+                    </dl>
                 </div>
               </div>
             </div>
-            <div class="float-card" aria-hidden="true">
-              <p class="fc-title">Pinch thresholds</p>
-              <p class="fc-sub">Right hand, calibrated</p>
-              <dl class="fc-rows">
-                <div><dt>Engage</dt><dd><s>0.22</s> 0.20</dd></div>
-                <div><dt>Release</dt><dd><s>0.40</s> 0.30</dd></div>
-                <div><dt>Hard release</dt><dd><s>0.58</s> 0.58</dd></div>
-              </dl>
             </div>
           </div>
-        </div>
+        </div></div>
       </section>
 
       <!-- PROBLEM: real measurements, one developer's two hands. -->
@@ -108,12 +106,12 @@
               <li><b>Overlap</b> between pinched and open on the left hand</li>
             </ul>
           </div>
-          <figure class="chart-card" data-chart>
-            <figcaption class="chart-head">
-              <span>Pinch ratio, two hands of one person</span>
-              <span class="legend"><i class="lg-closed"></i>Pinched p50–p95 <i class="lg-open"></i>Open p5–p50</span>
-            </figcaption>
-            <svg class="chart" viewBox="0 0 560 250" role="img" aria-label="Right hand: pinched 0.157 to 0.285, open 0.314 to 0.451. Left hand: pinched 0.266 to 0.381, open 0.372 to 0.749. Shipped engage threshold 0.22, release 0.40.">
+          <div class="chart-card" data-ui>
+            <svg class="chart" viewBox="0 0 560 300" role="img" aria-label="Right hand: pinched 0.157 to 0.285, open 0.314 to 0.451. Left hand: pinched 0.266 to 0.381, open 0.372 to 0.749. Shipped engage threshold 0.22, release 0.40.">
+              <text class="chart-title" x="0" y="14">Pinch ratio, two hands of one person</text>
+              <rect x="0" y="278" width="10" height="10" rx="3" class="closed"/><text x="16" y="287">Pinched p50–p95</text>
+              <rect x="150" y="278" width="10" height="10" rx="3" class="open"/><text x="166" y="287">Open p5–p50</text>
+              <g transform="translate(0 30)">
               <g class="axis">
                 <line x1="90" y1="196" x2="540" y2="196" />
                 <text x="90" y="220">0</text><text x="202" y="220">0.2</text><text x="315" y="220">0.4</text><text x="427" y="220">0.6</text><text x="532" y="220">0.8</text>
@@ -129,17 +127,18 @@
               <text class="row-label" x="0" y="156">Left hand</text>
               <rect class="bar closed" x="239.6" y="138" width="64.7" height="12" rx="6" style="--d:240ms" />
               <rect class="bar open" x="299.3" y="156" width="212.1" height="12" rx="6" style="--d:360ms" />
+              </g>
             </svg>
-          </figure>
+          </div>
         </div>
       </section>
 
       <!-- SETUP: the one pinned moment. Four screens tall; the frame stays while the steps change. -->
-      <section class="section setup" id="setup" data-steps>
-        <div class="setup-sticky">
-          <div class="wrap split">
+      <section class="section setup" id="setup" data-steps data-scroll-moment>
+        <div class="wrap setup-sticky">
+          <div class="split">
             <div class="split-copy">
-              <h2>Setup in four poses</h2>
+              <h2>Calibration in four poses</h2>
               <p class="lede">Each capture starts when the hand is in position, and checks that the poses actually separate before it saves anything.</p>
               <ol class="steps">
                 <li class="is-on"><b>Pinch</b><span>Thumb and index touch, held for a moment.</span></li>
@@ -148,7 +147,7 @@
                 <li><b>Comfortable area</b><span>Measures reach, for pointer gain.</span></li>
               </ol>
             </div>
-            <div class="calib-frame" aria-hidden="true">
+            <div class="calib-frame" data-ui aria-hidden="true">
               <div class="cf-cam">
                 <svg class="hand" viewBox="0 0 100 100" data-hand="setup"></svg>
                 <span class="cf-box" data-box></span>
@@ -167,10 +166,10 @@
       <section class="section soft" id="adapt">
         <div class="wrap">
           <div class="section-head">
-            <h2>What the profile changes</h2>
+            <h2>Four settings in the Attune profile</h2>
             <p class="lede">Four settings come from the captures. Each one falls back to the shipped default when a capture is missing.</p>
           </div>
-          <div class="cards">
+          <div class="cards" data-ui>
             <article class="card">
               <div class="card-ui ui-thr" aria-hidden="true">
                 <div class="thr-track"><i class="tk-on" style="--x:36%"></i><i class="tk-off" style="--x:54%"></i></div>
@@ -217,7 +216,7 @@
             </ul>
             <a class="btn btn-light" href="https://github.com/cwlau77/attune">Read the source <span class="arrow" aria-hidden="true"></span></a>
           </div>
-          <div class="code-card">
+          <div class="code-card" data-ui>
             <div class="code-tabs"><span class="is-on">frame.ts</span></div>
 <pre><code><span class="k">import</span> {
   HandInputSource,
@@ -245,15 +244,15 @@ setup.start();
       <section class="section" id="method">
         <div class="wrap split">
           <div class="split-copy">
-            <h2>Measured against two baselines</h2>
+            <h2>The Attune benchmark and its two baselines</h2>
             <p class="lede">
               Each person is held out in turn and replayed three ways: the shipped defaults, defaults
               pooled from everyone else, and their own calibration. Results come with 95% intervals.
             </p>
             <p class="status"><span class="dot" aria-hidden="true"></span>Recording the first eight people now. The result gets published whatever it shows.</p>
           </div>
-          <div class="diagram-card" aria-hidden="true">
-            <svg viewBox="0 0 520 300">
+          <div class="diagram-card" data-ui>
+            <svg viewBox="0 0 520 300" role="img" aria-label="One person held out, replayed with shipped defaults, defaults pooled from the others, and their own calibration, each scored for misses and false activations.">
               <defs>
                 <linearGradient id="lane" x1="0" x2="1"><stop offset="0" stop-color="#533afd" stop-opacity=".25"/><stop offset="1" stop-color="#533afd" stop-opacity=".6"/></linearGradient>
               </defs>
@@ -276,21 +275,30 @@ setup.start();
         </div>
       </section>
 
-      <!-- CLOSE -->
-      <section class="section close" id="try">
-        <div class="wrap close-inner">
+    </main>
+
+    <footer class="closing" id="try">
+      <div class="wrap">
+        <div class="close-inner split">
+          <div>
           <h2>Calibrate your own hand in about 20 seconds.</h2>
           <p class="lede">Open the demo, allow the camera, and follow the four poses. Then try pointing, scrolling and dragging with adaptation on and off.</p>
           <div class="hero-actions">
             <a class="btn btn-primary btn-lg" href="app.html">Try the demo <span class="arrow" aria-hidden="true"></span></a>
             <a class="btn btn-ghost btn-lg" href="https://github.com/cwlau77/attune">Read the source</a>
           </div>
+          </div>
+          <div class="privacy-card" data-ui>
+            <p class="fc-title">What stays on your computer</p>
+            <dl class="fc-rows">
+              <div><dt>Camera video</dt><dd>Never leaves the browser</dd></div>
+              <div><dt>Stored</dt><dd>Hand measurements only</dd></div>
+              <div><dt>Recordings</dt><dd>Asked each time, saved locally</dd></div>
+              <div><dt>Network calls</dt><dd>None</dd></div>
+            </dl>
+          </div>
         </div>
-      </section>
-    </main>
-
-    <footer class="footer">
-      <div class="wrap footer-row">
+      <div class="footer-row">
         <a class="brand" href="./" aria-label="Attune home">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 5.5C8 5 11.5 8 13.6 11.2"/><path d="M3 18.5C8 19 11.5 16 13.6 12.8"/><circle cx="17.6" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>
           <span>Attune</span>
@@ -302,6 +310,7 @@ setup.start();
           <a href="https://github.com/cwlau77/attune">Source</a>
         </nav>
         <p class="footer-legal">© 2026 Attune. Open source.</p>
+      </div>
       </div>
     </footer>
 

@@ -1,7 +1,7 @@
 /** The hero band: a slow domain-warped colour field in WebGL2. The noise and warp follow
  *  React Bits' Grainient (ported by hand, no React). Renders at reduced resolution, pauses
  *  off-screen, and draws a single still frame under reduced motion. If WebGL2 is missing
- *  the band's CSS gradient shows instead. */
+ *  the canvas's own CSS gradient shows instead. */
 const VERT = `#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
@@ -51,10 +51,7 @@ void main() {
 
 export function mountGradient(canvas: HTMLCanvasElement, still: boolean): void {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" });
-  if (!gl) {
-    canvas.remove();
-    return;
-  }
+  if (!gl) return; // the canvas's CSS gradient shows instead
   const shader = (type: number, src: string) => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, src);
@@ -69,7 +66,6 @@ export function mountGradient(canvas: HTMLCanvasElement, still: boolean): void {
     gl.linkProgram(prog);
   } catch (e) {
     console.warn("[attune] hero gradient off:", e);
-    canvas.remove();
     return;
   }
   gl.useProgram(prog);
