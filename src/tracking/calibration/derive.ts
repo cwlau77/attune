@@ -107,6 +107,10 @@ export function validate(
   // strokes forever, where the shipped default would not have.
   if (!(t.on < d.openMin)) return "separation";
   if (!(t.off > t.on)) return "separation";
+  // A typical open hand must release. The pinch's `off` may sit inside the open pose's
+  // lower tail (the distributions overlap), but never above its median: a capture polluted
+  // by tracking glitches derived a fist that, once made, an open hand could not undo.
+  if (!(t.off < d.openP50)) return "separation";
   if (t.hard !== undefined && !(t.hard > t.off)) return "separation";
   return null;
 }

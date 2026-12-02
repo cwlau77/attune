@@ -6,7 +6,6 @@ import { verifyFitts } from "../adapt/fitts";
 import type { PinchDiagnostics } from "./diagnostics";
 import type { Recorder, Recording, ReplayTracker } from "../tracking/replay";
 import { verifyReplay, verifyJitter } from "../tracking/replay";
-import type { Cue } from "../tracking/replay";
 import { TASK_SCRIPT, runBenchmark, verifyBenchmark } from "../tracking/benchmark";
 
 import { download } from "./download";
@@ -91,15 +90,19 @@ export function initTestPanel(
   // Record & replay. Consent is asked per recording: the file holds hand landmark
   // positions only, never video, and it stays on this computer unless the user shares it.
   let last: Recording | null = null;
-  const record = (label = "session", ms = RECORD_MS) => {
-    const what = Number.isFinite(ms) ? `${ms / 1000} seconds of hand movement` : "calibration and a 30-second task";
+  const taskSeconds = TASK_SCRIPT.reduce((a, s) => a + s.ms, 0) / 1000;
+  /** Asks consent, then starts. `ms` Infinity records calibration plus the task, until stop(). */
+  const record = (label = "session", ms = RECORD_MS): boolean => {
+    const timed = Number.isFinite(ms);
+    const what = timed ? `${ms / 1000} seconds of hand movement` : `calibration and a ${taskSeconds}-second task`;
     const ok = confirm(
       `Record ${what}?\n\nOnly hand landmark positions are saved, ` +
         "as a file downloaded to this computer. No video or images.",
     );
-    if (!ok) return;
+    if (!ok) return false;
     recorder.start(label, ms, performance.now());
-    status.textContent = Number.isFinite(ms) ? `Recording ${ms / 1000}s… move normally.` : "Recording… calibrate first.";
+    status.textContent = timed ? `Recording ${ms / 1000}s… move normally.` : "Recording… calibrate first.";
+    return true;
   };
   const load = (rec: Recording) => {
     last = rec;
@@ -119,7 +122,7 @@ export function initTestPanel(
       status.textContent = "That file isn't an Attune recording.";
     }
   };
-  button("replay", "Record 10 s", () => record());
+  button("replay", "Record 10 s", () => void record());
   button("replay", "Replay file…", () => file.click());
   button("replay", "Stop replay", () => {
     replay.stop();
@@ -142,19 +145,14 @@ export function initTestPanel(
   cueEl.id = "task-cue";
   cueEl.hidden = true;
   document.body.append(cueEl);
-  let pendingCues: Cue[] | null = null;
   const recordTask = async () => {
     const id = prompt("Participant ID (e.g. P01 — no names):")?.trim();
-    if (!id) return;
-    const before = recorder.active;
-    record(`task-${id}`, Infinity);
-    if (before || !recorder.active) return; // declined consent
+    if (!id || recorder.active || !record(`task-${id}`, Infinity)) return;
     await hooks.calibrate();
     status.textContent = "Recording the task… follow the cues.";
-    pendingCues = [];
     let t = performance.now();
     for (const step of TASK_SCRIPT) {
-      pendingCues.push({ t0: t, t1: t + step.ms, pose: step.pose, text: step.text });
+      recorder.cue({ t0: t, t1: t + step.ms, pose: step.pose, text: step.text });
       cueEl.textContent = step.text;
       cueEl.hidden = false;
       await new Promise((r) => setTimeout(r, step.ms));
@@ -208,8 +206,6 @@ export function initTestPanel(
   document.body.append(panel);
   return {
     onRecorded(rec: Recording): void {
-      if (pendingCues) rec.cues = pendingCues;
-      pendingCues = null;
       last = rec;
       download(`attune-${rec.label}-${rec.recordedAt.replace(/[:.]/g, "-")}.json`, rec);
       status.textContent = `Saved ${rec.frames.length} frames. Press Check replay.`;

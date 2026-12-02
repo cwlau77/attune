@@ -16,3 +16,5 @@ docs/superpowers/
 .impeccable/
 .taste-skill/
 shots/
+.vercel
+.env*

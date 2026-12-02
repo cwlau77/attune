@@ -1,0 +1,14 @@
+# The CLI uploads the working tree and ignores .gitignore, so keep local-only files out.
+.env*
+CLAUDE.md
+HANDOFF.md
+PLAN.md
+AGENTS.md
+GEMINI.md
+docs/superpowers/
+.superpowers/
+.taste-skill/
+.impeccable/
+shots/
+dist/
+node_modules/

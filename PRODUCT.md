@@ -30,9 +30,9 @@ Per-person calibration of webcam gesture thresholds and control parameters, eval
 
 ## Capabilities and Constraints
 
-- Vanilla TypeScript and DOM, Vite. Dependencies frozen at five; no UI framework; no backend; no network calls. All inference in the browser; video never leaves the device; only landmark-derived numbers are stored.
+- Vanilla TypeScript and DOM, Vite. Dependencies frozen at six (Lenis on the landing page only); no UI framework; no backend; no network calls. All inference in the browser; video never leaves the device; only landmark-derived numbers are stored.
 - Every gesture action also works with a mouse or keyboard (WCAG 2.5.4).
-- Element ids in `index.html` are load-bearing (bound by id in code).
+- Element ids in `app.html` are load-bearing (bound by id in code).
 - Sketch mode must not change.
 
 ## Brand Commitments

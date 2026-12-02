@@ -95,6 +95,14 @@ async function boot(): Promise<void> {
   let uncalibrated = applyProfile();
   const calibration = new CalibrationSession();
   const calibrateBtn = document.querySelector<HTMLButtonElement>("#calibrate");
+  const startCalibration = () => {
+    // End any live stroke first. Feeding one hand-lost frame reuses the existing
+    // path rather than making StrokeManager.endActive() public.
+    strokes.update({ tip: worldTip, pinching: false, drawing: false, erasing: false, present: false });
+    calibration.start(uncalibrated.length === 1 ? uncalibrated[0] : undefined);
+  };
+  // Control is the product and the default screen; #sketch is the original drawing app.
+  const control = new ControlSurface(startCalibration);
 
   /**
    * Recomputes the OFFER — the passive marker on the Calibrate button, which never opens
@@ -113,6 +121,7 @@ async function boot(): Promise<void> {
     // no auto-launch AND no offer. `uncalibrated.length > 0` alone is true after a skip.
     const offer = profile !== null && profile.skipped !== true && uncalibrated.length > 0;
     if (calibrateBtn) calibrateBtn.textContent = offer ? "Calibrate •" : "Calibrate";
+    control.setCalibrationOffer(offer);
   }
 
   // The frame that ENDS calibration must not draw: the gesture that completed the flow is
@@ -183,12 +192,7 @@ async function boot(): Promise<void> {
       return next;
     },
     onResetView: () => sceneCtx.resetView(),
-    onCalibrate: () => {
-      // End any live stroke first. Feeding one hand-lost frame reuses the existing
-      // path rather than making StrokeManager.endActive() public.
-      strokes.update({ tip: worldTip, pinching: false, drawing: false, erasing: false, present: false });
-      calibration.start(uncalibrated.length === 1 ? uncalibrated[0] : undefined);
-    },
+    onCalibrate: startCalibration,
   });
 
   initToolbar({
@@ -197,9 +201,7 @@ async function boot(): Promise<void> {
     onUndo: () => strokes.undo(),
   });
 
-  // Modes by hash. Control is the product and the default; #sketch is the original drawing
-  // app, frozen. Outside Sketch the 3D scene is neither updated nor rendered.
-  const control = new ControlSurface();
+  // Modes by hash. Outside Sketch the 3D scene is neither updated nor rendered.
   let sketch = false;
   const applyMode = () => {
     const next = location.hash === "#sketch";

@@ -2,6 +2,8 @@ import "./landing.css";
 import Lenis from "lenis";
 import { mountGradient } from "./gradient";
 import { createHand, lerpPose, OPEN, PINCH, FIST, type Pt } from "./hand";
+import { GESTURES } from "../tracking/calibration/descriptors";
+import { STILL_STEP, SWEEP_STEP } from "../tracking/calibration/motion";
 
 document.documentElement.classList.add("js");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -80,11 +82,11 @@ function heroFrame(ms: number) {
 }
 
 /* ---------- Setup: the pinned chapters, driven by scroll position ---------- */
+// The app's own setup copy, so the two can't drift apart.
 const STEPS = [
-  { title: "Your pinch", text: "Touch your thumb and index finger together, and hold." },
-  { title: "Your fist", text: "Close your hand into a fist, and hold." },
-  { title: "Hold still", text: "Rest your hand where it's comfortable, open and relaxed, and keep it there." },
-  { title: "Your comfortable area", text: "Slowly move your hand around the area you can reach without stretching." },
+  ...GESTURES.map((g) => ({ title: g.label, text: g.holdInstruction })),
+  { title: STILL_STEP.title, text: STILL_STEP.instruction },
+  { title: SWEEP_STEP.title, text: SWEEP_STEP.instruction },
 ];
 const setup = $<HTMLElement>("[data-steps]");
 const stepEls = [...setup.querySelectorAll<HTMLLIElement>(".steps li")];
