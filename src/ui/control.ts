@@ -74,7 +74,6 @@ export class ControlSurface {
 
   constructor(onCalibrate: () => void) {
     this.root.id = "control";
-    this.root.hidden = true;
     this.root.innerHTML = `
       <header class="app-bar">
         <a class="brand" href="./" aria-label="Attune home">
@@ -86,10 +85,6 @@ export class ControlSurface {
           </svg>
           <span>Attune</span>
         </a>
-        <nav class="mode-nav" aria-label="Mode">
-          <a href="#" aria-current="page">Control</a>
-          <a href="#sketch">Sketch</a>
-        </nav>
         <div class="app-bar-actions">
           <button class="btn btn-secondary" data-calibrate>Calibrate</button>
         </div>
@@ -218,15 +213,6 @@ export class ControlSurface {
   /** Live gesture chips; runs every frame, including during calibration. */
   signals(input: HandInput): void {
     for (const [k, c] of this.chips) c.classList.toggle("on", input[k] === true);
-  }
-
-  setActive(on: boolean): void {
-    this.root.hidden = !on;
-    // Geometry reads the arena's size, which is zero while hidden.
-    if (on) this.task?.layout();
-    // Adapted smoothing must never leak into Sketch mode.
-    if (on && this.adaptive) setMinCutoff(this.profile.minCutoff);
-    else resetMinCutoff();
   }
 
   private setAdaptive(on: boolean): void {

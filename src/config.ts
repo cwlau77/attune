@@ -80,6 +80,9 @@ export const PINCH_MEDIAN_WINDOW = 5;
  *  active stroke. */
 export const STALE_FRAME_TIMEOUT_MS = 400;
 
+/** A virtual camera's field of view and distance, kept from the original 3D drawing mode
+ *  because they define HandInput.tip's units (SCENE_* below), which the One Euro filter's
+ *  beta and the Control cursor mapping are tuned against. Do not change them casually. */
 export const CAMERA_FOV = 50;
 export const CAMERA_START_Z = 8;
 
@@ -143,66 +146,3 @@ export const FIST_OFF = 1.8;
 
 /** Samples for the median that rejects impulsive fist-ratio spikes. Odd values only. */
 export const FIST_MEDIAN_WINDOW = 5;
-
-/** Preallocated capacity for the in-progress line. */
-export const MAX_STROKE_POINTS = 5000;
-/** Minimum spacing between recorded points; smaller = denser, jitterier geometry. */
-export const MIN_POINT_DISTANCE = 0.02;
-/** Finished-stroke geometry. */
-export const TUBE_RADIUS = 0.04;
-export const TUBE_SEGMENTS_PER_POINT = 4;
-export const TUBE_RADIAL_SEGMENTS = 8;
-export const STROKE_COLOR = 0xffcc33;
-
-/** Selectable stroke colours. Six is enough to distinguish strokes without a picker. */
-export const STROKE_PALETTE = [
-  0xffcc33, // amber (default, matches the original STROKE_COLOR)
-  0xff5566, // red
-  0x44ddaa, // green
-  0x4499ff, // blue
-  0xcc66ff, // violet
-  0xffffff, // white
-] as const;
-
-/** Selectable brush radii, small to large. TUBE_RADIUS (0.04) is the default middle value. */
-export const STROKE_RADII = [0.02, 0.04, 0.08] as const;
-
-/**
- * Actions retained for undo. Erased strokes are kept alive (removed from the scene but
- * not disposed) until their action falls off the end, so this bounds how much erased
- * geometry can accumulate over a session.
- */
-export const HISTORY_DEPTH = 20;
-
-/**
- * A stroke is erased when the fingertip comes within this distance of any of its
- * recorded points. Scene units — compare against SCENE_HEIGHT (~7.5) for a sense of
- * scale. Generous enough to catch a stroke without demanding precision, small enough
- * not to sweep up neighbours.
- */
-export const ERASE_RADIUS = 0.35;
-
-/**
- * Bloom. These values were measured in a spike on the target machine, not estimated.
- *
- * BLOOM_THRESHOLD is the load-bearing one: at 0.0 every pixel blooms, strokes saturate
- * to white and both colour and tube form are lost — the effect reads as unusable mush.
- * At 0.75 only the bright core blooms and the stroke keeps its colour and shading.
- * Do not lower it without looking at the result.
- */
-export const BLOOM_STRENGTH = 0.45;
-export const BLOOM_RADIUS = 0.4;
-export const BLOOM_THRESHOLD = 0.75;
-
-/**
- * How brightly a stroke emits its own colour. Paired with BLOOM_THRESHOLD: raising this
- * without raising the threshold pushes strokes toward white.
- */
-export const STROKE_EMISSIVE_INTENSITY = 0.8;
-
-/**
- * Cursor size as a multiple of the selected brush radius. The cursor takes the stroke's
- * exact colour and emissive treatment, so size is the only thing distinguishing it from
- * a drawn dot — keep this comfortably above 1.
- */
-export const CURSOR_RADIUS_SCALE = 2.5;

@@ -2,7 +2,7 @@
  * The publishable core (PRD v2 scope item 7): per-user calibration, adaptation, record and
  * replay, and the benchmark. Everything a webcam hand-input app would take from Attune.
  *
- * BOUNDARY RULE: nothing reachable from this file may import `ui/`, `scene/`, `three` or
+ * BOUNDARY RULE: nothing reachable from this file may import `ui/` or
  * `@mediapipe/*`. The input is plain landmarks (`Landmark[]`) from any tracker, so a host
  * app keeps its own MediaPipe setup. The check command is in CLAUDE.md §5 ("Publishable
  * core"); run it after any change. Publishing is an open decision (PRD v2 §9.3), not done.

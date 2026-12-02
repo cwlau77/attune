@@ -46,7 +46,7 @@ A second person tried the app and their pinch never registered. Attune is the fi
    - Each comparison is leave-one-person-out, with paired bootstrap 95% intervals.
    - Two kill criteria, set before any data, decide whether calibration earned its place. "Pooled from everyone else" is there so that calibration isn't only compared against one person's defaults.
 
-The app also includes a **Control surface** for a live study: ISO 9241-9 pointing (effective-width throughput), scroll and drag, run counterbalanced with adaptation on and off. The original 3D air-drawing app is kept as **Sketch** mode.
+The app also includes a **Control surface** for a live study: ISO 9241-9 pointing (effective-width throughput), scroll and drag, run counterbalanced with adaptation on and off.
 
 ## Try it
 
@@ -59,7 +59,6 @@ npm run dev          # http://localhost:5173
 
 - `/` is the landing page. It never asks for the camera.
 - `/app.html` is the app. On the first visit, calibration starts automatically.
-- `/app.html#sketch` is the original 3D drawing mode.
 - `/app.html?diag` adds the researcher tools: record and replay, the benchmark, and desk checks (`attuneCalib.verify()`, `attuneAdapt.verify()` in the console).
 
 `npm run build` type-checks the code and builds both pages into `dist/`. It's a static site with no server code, so any static host works. For a subpath, build with `npx vite build --base=/attune/`.
@@ -98,13 +97,12 @@ src/tracking/              the only layer that touches MediaPipe (handTracker.ts
   replay.ts, benchmark.ts  record/replay through the tracker interface; scoring and bootstrap CIs
 src/adapt/                 calibration -> adaptation profile; ISO 9241-9 throughput
 src/ui/                    Control surface and its tasks, calibration panel, researcher tools
-src/scene/                 Sketch mode (Three.js); never sees a landmark
 ```
 
 The load-bearing rule: `tracking/` hands the rest of the app one small type,
-`HandInput { tip, pinching, drawing, erasing, present }`. Nothing downstream sees landmarks. A boundary check keeps `src/core.ts` free of `ui/`, `scene/`, `three` and MediaPipe.
+`HandInput { tip, pinching, drawing, erasing, present }`. Nothing downstream sees landmarks. A boundary check keeps `src/core.ts` free of `ui/` and MediaPipe.
 
-**Stack:** Vite and TypeScript, with no UI framework and no backend. There are six dependencies (`@mediapipe/tasks-vision`, `three`, `lenis`, plus `vite`, `typescript` and `@types/three`). The MediaPipe model and WASM are vendored in `public/`, so nothing is fetched from a CDN at runtime.
+**Stack:** Vite and TypeScript, with no UI framework and no backend. There are four dependencies: `@mediapipe/tasks-vision` and `lenis` at runtime, plus `vite` and `typescript`. The MediaPipe model and WASM are vendored in `public/`, so nothing is fetched from a CDN at runtime.
 
 ## How it's verified
 

@@ -26,14 +26,13 @@ Per-person calibration of webcam gesture thresholds and control parameters, eval
 - The live camera image is shown blurred and dimmed behind the interface.
 - Flow: Calibrate (open hand, pinch, fist, hold still, comfortable area) → Control surface tasks (Pointing, Scroll, Drag) with an Adaptive on/off toggle → results saved locally and exported as JSON.
 - Pages: a public landing page at `/` (explains the product in the first minute, never asks for the camera) and the app at `/app.html`.
-- Modes in the app: Control (default) and Sketch (`#sketch`, the original 3D drawing app, frozen). `?diag` adds the researcher panel.
+- The app is the Control surface; `?diag` adds the researcher panel. (Sketch, the original 3D drawing mode, was removed 2026-12-02.)
 
 ## Capabilities and Constraints
 
-- Vanilla TypeScript and DOM, Vite. Dependencies frozen at six (Lenis on the landing page only); no UI framework; no backend; no network calls. All inference in the browser; video never leaves the device; only landmark-derived numbers are stored.
+- Vanilla TypeScript and DOM, Vite. Dependencies frozen at four (MediaPipe, Lenis on the landing page only, Vite, TypeScript); no UI framework; no backend; no network calls. All inference in the browser; video never leaves the device; only landmark-derived numbers are stored.
 - Every gesture action also works with a mouse or keyboard (WCAG 2.5.4).
 - Element ids in `app.html` are load-bearing (bound by id in code).
-- Sketch mode must not change.
 
 ## Brand Commitments
 

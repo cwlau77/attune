@@ -1,7 +1,7 @@
 import { ONE_EURO_MIN_CUTOFF } from "../config";
 
 /** Runtime One Euro minCutoff, read by every filter built without an explicit value. Only
- *  the Control surface's adaptive toggle changes it; Sketch mode always runs the default. */
+ *  the Control surface's adaptive toggle changes it. */
 let minCutoff = ONE_EURO_MIN_CUTOFF;
 
 export function getMinCutoff(): number {
