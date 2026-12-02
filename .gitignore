@@ -14,3 +14,5 @@ docs/superpowers/
 
 # design-hook suppressions (local tooling)
 .impeccable/
+.taste-skill/
+shots/

@@ -301,7 +301,7 @@ export class ControlSurface {
     this.root.hidden = true;
     this.root.innerHTML = `
       <header class="app-bar">
-        <a class="brand" href="#" aria-label="Attune home">
+        <a class="brand" href="./" aria-label="Attune home">
           <!-- The mark: a thumb and an index finger converging on one point, i.e. a pinch. -->
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <path d="M3 5.5C8 5 11.5 8 13.6 11.2"/>

@@ -25,7 +25,8 @@ Per-person calibration of webcam gesture thresholds and control parameters, eval
 - Chrome on macOS, a laptop's built-in webcam, the person's hand held up or resting in front of it. Hands are busy, so on-screen controls are clicked with the mouse while the hand does the task.
 - The live camera image is shown blurred and dimmed behind the interface.
 - Flow: Calibrate (open hand, pinch, fist, hold still, comfortable area) → Control surface tasks (Pointing, Scroll, Drag) with an Adaptive on/off toggle → results saved locally and exported as JSON.
-- Modes: Control (default) and Sketch (`#sketch`, the original 3D drawing app, frozen). `?diag` adds the researcher panel.
+- Pages: a public landing page at `/` (explains the product in the first minute, never asks for the camera) and the app at `/app.html`.
+- Modes in the app: Control (default) and Sketch (`#sketch`, the original 3D drawing app, frozen). `?diag` adds the researcher panel.
 
 ## Capabilities and Constraints
 
