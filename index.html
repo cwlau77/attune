@@ -1,34 +1,319 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-type="software">
   <head>
     <meta charset="UTF-8" />
-    <title>Air-Draw</title>
-    <link rel="stylesheet" href="/src/style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Attune · Hand-gesture calibration for webcam apps</title>
+    <meta name="description" content="Attune measures a person's pinch, fist, stillness and reach in about 20 seconds, then fits gesture thresholds, smoothing and target size to their hand. In the browser, on the device." />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta property="og:title" content="Attune · Hand-gesture calibration for webcam apps" />
+    <meta property="og:description" content="Fits webcam gesture thresholds, smoothing and target size to each person's hand, in about 20 seconds." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23533afd' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M3 5.5C8 5 11.5 8 13.6 11.2'/%3E%3Cpath d='M3 18.5C8 19 11.5 16 13.6 12.8'/%3E%3Ccircle cx='17.6' cy='12' r='2.6' fill='%23533afd' stroke='none'/%3E%3C/svg%3E" />
+    <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
   </head>
   <body>
-    <div id="stage">
-      <!-- Mirroring convention: the video is mirrored via CSS transform: scaleX(-1);
-           the overlay canvas is mirrored identically; the scene mapping compensates
-           with x_scene = (0.5 - lm.x) * SCENE_WIDTH. -->
-      <video id="video" autoplay playsinline muted></video>
-      <canvas id="overlay"></canvas>
-      <canvas id="scene"></canvas>
-      <div id="error" hidden></div>
-      <div id="controls">
-        <div class="cluster" id="cluster-tools">
-          <span id="swatches"></span>
-          <span id="sizes"></span>
-        </div>
-        <div class="cluster" id="cluster-history">
-          <button id="undo">Undo</button>
-          <button id="clear">Clear all</button>
-        </div>
-        <div class="cluster" id="cluster-view">
-          <button id="reset-view">Reset view</button>
-          <button id="toggle-debug">Debug: on</button>
+    <header class="nav" data-nav>
+      <div class="wrap nav-row">
+        <a class="skip" href="#main">Skip to content</a>
+        <a class="brand" href="./" aria-label="Attune home">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M3 5.5C8 5 11.5 8 13.6 11.2" />
+            <path d="M3 18.5C8 19 11.5 16 13.6 12.8" />
+            <circle cx="17.6" cy="12" r="2.6" fill="currentColor" stroke="none" />
+          </svg>
+          <span>Attune</span>
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+          <a href="#problem">Problem</a>
+          <a href="#setup">Setup</a>
+          <a href="#developers">Developers</a>
+          <a href="#method">Method</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="link-quiet" href="https://github.com/cwlau77/attune">Source</a>
+          <a class="btn btn-primary" href="app.html">Try the demo <span class="arrow" aria-hidden="true"></span></a>
         </div>
       </div>
-    </div>
-    <script type="module" src="/src/main.ts"></script>
+    </header>
+
+    <main id="main">
+      <!-- HERO: shader band (hand-written WebGL, after React Bits' Grainient domain warp) + the
+           product's own UI as live HTML. -->
+      <section class="hero" id="top" data-enter>
+        <canvas class="hero-gl" data-gradient aria-hidden="true"></canvas>
+        <div class="wrap"><div class="hero-text hero-grid">
+          <div class="hero-copy">
+            <h1 class="hero-title" data-split>Hand-gesture calibration for webcam apps</h1>
+            <p class="hero-sub">
+              Attune measures how one person pinches, makes a fist, holds still and reaches, in about
+              20 seconds. Then it fits gesture thresholds, smoothing and target size to their hand.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-lg" href="app.html">Try the demo <span class="arrow" aria-hidden="true"></span></a>
+              <a class="btn btn-ghost btn-lg" href="#method">Read the method</a>
+            </div>
+            <p class="hero-note">Runs in Chrome on your Mac. The video never leaves the device.</p>
+          </div>
+
+          <div class="hero-visual">
+            <div class="app-frame" data-ui aria-hidden="true">
+              <div class="af-bar">
+                <span class="af-mark"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5.5C8 5 11.5 8 13.6 11.2"/><path d="M3 18.5C8 19 11.5 16 13.6 12.8"/><circle cx="17.6" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>Attune</span>
+                <span class="af-tabs"><b>Control</b><i>Sketch</i></span>
+                <span class="af-switch">Adaptive <em></em></span>
+              </div>
+              <div class="af-body">
+                <div class="af-arena">
+                  <div class="af-seg"><b>Pointing</b><i>Scroll</i><i>Drag</i></div>
+                  <div class="af-ring" data-ring></div>
+                  <span class="af-cursor" data-cursor></span>
+                  <div class="af-foot"><span>Block 2 of 4</span><span data-hits>Hits 0 / 9</span></div>
+                </div>
+                <div class="af-side">
+                  <div class="af-cam"><svg class="hand" viewBox="0 0 100 100" data-hand="hero"></svg></div>
+                  <div class="af-chips"><span class="on">Hand</span><span data-pinch-chip>Pinch</span><span>Fist</span></div>
+                  <div class="float-card">
+                    <p class="fc-title">Pinch thresholds</p>
+                    <p class="fc-sub">Right hand, calibrated</p>
+                    <dl class="fc-rows">
+                      <div><dt>Engage</dt><dd><s>0.22</s> 0.20</dd></div>
+                      <div><dt>Release</dt><dd><s>0.40</s> 0.30</dd></div>
+                      <div><dt>Hard release</dt><dd><s>0.58</s> 0.58</dd></div>
+                    </dl>
+                </div>
+              </div>
+            </div>
+            </div>
+          </div>
+        </div></div>
+      </section>
+
+      <!-- PROBLEM: real measurements, one developer's two hands. -->
+      <section class="section" id="problem">
+        <div class="wrap split">
+          <div class="split-copy">
+            <h2>Fixed thresholds fit one pair of hands.</h2>
+            <p class="lede">
+              Webcam pinch detection compares a ratio against a fixed cut-off. Ours came from one
+              developer's hands, and even their two hands disagree: the left hand's pinch reads 0.266
+              where the right reads 0.157.
+            </p>
+            <ul class="facts">
+              <li><b>8,392 frames</b> of real drawing measured</li>
+              <li><b>Overlap</b> between pinched and open on the left hand</li>
+            </ul>
+          </div>
+          <div class="chart-card" data-ui>
+            <svg class="chart" viewBox="0 0 560 300" role="img" aria-label="Right hand: pinched 0.157 to 0.285, open 0.314 to 0.451. Left hand: pinched 0.266 to 0.381, open 0.372 to 0.749. Shipped engage threshold 0.22, release 0.40.">
+              <text class="chart-title" x="0" y="14">Pinch ratio, two hands of one person</text>
+              <rect x="0" y="278" width="10" height="10" rx="3" class="closed"/><text x="16" y="287">Pinched p50–p95</text>
+              <rect x="150" y="278" width="10" height="10" rx="3" class="open"/><text x="166" y="287">Open p5–p50</text>
+              <g transform="translate(0 30)">
+              <g class="axis">
+                <line x1="90" y1="196" x2="540" y2="196" />
+                <text x="90" y="220">0</text><text x="202" y="220">0.2</text><text x="315" y="220">0.4</text><text x="427" y="220">0.6</text><text x="532" y="220">0.8</text>
+              </g>
+              <!-- x = 90 + v * 562.5 -->
+              <g class="thr">
+                <line x1="213.75" y1="30" x2="213.75" y2="196" /><text x="213.75" y="22">engage 0.22</text>
+                <line x1="315" y1="30" x2="315" y2="196" /><text x="315" y="22">release 0.40</text>
+              </g>
+              <text class="row-label" x="0" y="84">Right hand</text>
+              <rect class="bar closed" x="178.3" y="66" width="72" height="12" rx="6" style="--d:0ms" />
+              <rect class="bar open" x="266.6" y="84" width="77.1" height="12" rx="6" style="--d:120ms" />
+              <text class="row-label" x="0" y="156">Left hand</text>
+              <rect class="bar closed" x="239.6" y="138" width="64.7" height="12" rx="6" style="--d:240ms" />
+              <rect class="bar open" x="299.3" y="156" width="212.1" height="12" rx="6" style="--d:360ms" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETUP: the one pinned moment. Four screens tall; the frame stays while the steps change. -->
+      <section class="section setup" id="setup" data-steps data-scroll-moment>
+        <div class="wrap setup-sticky">
+          <div class="split">
+            <div class="split-copy">
+              <h2>Calibration in four poses</h2>
+              <p class="lede">Each capture starts when the hand is in position, and checks that the poses actually separate before it saves anything.</p>
+              <ol class="steps">
+                <li class="is-on"><b>Pinch</b><span>Thumb and index touch, held for a moment.</span></li>
+                <li><b>Fist</b><span>All four fingers curled in.</span></li>
+                <li><b>Hold still</b><span>Measures jitter at rest, for smoothing and target size.</span></li>
+                <li><b>Comfortable area</b><span>Measures reach, for pointer gain.</span></li>
+              </ol>
+            </div>
+            <div class="calib-frame" data-ui aria-hidden="true">
+              <div class="cf-cam">
+                <svg class="hand" viewBox="0 0 100 100" data-hand="setup"></svg>
+                <span class="cf-box" data-box></span>
+              </div>
+              <div class="cf-panel">
+                <p class="cf-title" data-step-title>Your pinch</p>
+                <p class="cf-text" data-step-text>Touch your thumb and index finger together, and hold.</p>
+                <div class="cf-bar"><span data-step-bar></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADAPT: what the profile changes. Rules and ranges are the shipped ones in src/adapt/derive.ts. -->
+      <section class="section soft" id="adapt">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Four settings in the Attune profile</h2>
+            <p class="lede">Four settings come from the captures. Each one falls back to the shipped default when a capture is missing.</p>
+          </div>
+          <div class="cards" data-ui>
+            <article class="card">
+              <div class="card-ui ui-thr" aria-hidden="true">
+                <div class="thr-track"><i class="tk-on" style="--x:36%"></i><i class="tk-off" style="--x:54%"></i></div>
+                <div class="thr-labels"><span>engage</span><span>release</span></div>
+              </div>
+              <h3>Sets pinch and fist thresholds</h3>
+              <p>From the person's own pinched and open readings, with margins checked on four recorded hands.</p>
+            </article>
+            <article class="card">
+              <div class="card-ui ui-smooth" aria-hidden="true">
+                <svg viewBox="0 0 200 60"><path class="raw" d="M0 32 L10 24 L20 38 L30 22 L40 36 L50 26 L60 40 L70 21 L80 35 L90 27 L100 39 L110 23 L120 34 L130 25 L140 37 L150 22 L160 33 L170 27 L180 38 L190 24 L200 31"/><path class="soft" d="M0 31 C40 30 60 31 100 30 S160 31 200 30"/></svg>
+              </div>
+              <h3>Steadies the cursor at rest</h3>
+              <p>More jitter while holding still lowers the filter's cut-off, from 1.0 Hz down to 0.3 Hz.</p>
+            </article>
+            <article class="card">
+              <div class="card-ui ui-gain" aria-hidden="true">
+                <span class="reach"></span><span class="screen"></span>
+              </div>
+              <h3>Scales reach to the screen</h3>
+              <p>A small comfortable area gets up to three times the pointer gain, so nobody has to stretch.</p>
+            </article>
+            <article class="card">
+              <div class="card-ui ui-dwell" aria-hidden="true">
+                <svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="22" class="track"/><circle cx="30" cy="30" r="22" class="fill"/></svg>
+              </div>
+              <h3>Enlarges targets and offers dwell</h3>
+              <p>Targets grow with the hand's spread at rest. When pinch and open hand read alike, selection switches to a dwell of 0.6 to 1.2&nbsp;s.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- DEVELOPERS: the dark band. The snippet uses the real exports of src/core.ts. -->
+      <section class="section dark" id="developers">
+        <div class="wrap split">
+          <div class="split-copy">
+            <h2>A TypeScript core for MediaPipe apps</h2>
+            <p class="lede">Feed it the 21 landmarks your HandLandmarker already returns. You get one gesture state per frame, tuned to whoever is in front of the camera.</p>
+            <ul class="dev-list">
+              <li><b>No runtime dependencies.</b> MediaPipe stays in your code.</li>
+              <li><b>Record and replay.</b> Landmarks only, never video, with consent per file.</li>
+              <li><b>Benchmark included.</b> Leave-one-person-out with bootstrap intervals.</li>
+            </ul>
+            <a class="btn btn-light" href="https://github.com/cwlau77/attune">Read the source <span class="arrow" aria-hidden="true"></span></a>
+          </div>
+          <div class="code-card" data-ui>
+            <div class="code-tabs"><span class="is-on">frame.ts</span></div>
+<pre><code><span class="k">import</span> {
+  HandInputSource,
+  CalibrationSession,
+  applyProfile,
+} <span class="k">from</span> <span class="s">"./core"</span>;
+
+applyProfile(); <span class="c">// saved thresholds, or the shipped defaults</span>
+<span class="k">const</span> hand = <span class="k">new</span> HandInputSource();
+<span class="k">const</span> setup = <span class="k">new</span> CalibrationSession();
+setup.start();
+
+<span class="k">function</span> <span class="f">frame</span>(now: <span class="t">number</span>) {
+  <span class="k">const</span> landmarks = tracker.<span class="f">detect</span>(video, now);
+  <span class="k">const</span> input = hand.<span class="f">update</span>(landmarks, now);
+  <span class="c">// { tip, pinching, drawing, erasing, present }</span>
+  setup.<span class="f">update</span>(landmarks, input, now, tracker.fresh);
+  <span class="f">requestAnimationFrame</span>(frame);
+}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- METHOD: the evaluation, stated before there are results. -->
+      <section class="section" id="method">
+        <div class="wrap split">
+          <div class="split-copy">
+            <h2>The Attune benchmark and its two baselines</h2>
+            <p class="lede">
+              Each person is held out in turn and replayed three ways: the shipped defaults, defaults
+              pooled from everyone else, and their own calibration. Results come with 95% intervals.
+            </p>
+            <p class="status"><span class="dot" aria-hidden="true"></span>Recording the first eight people now. The result gets published whatever it shows.</p>
+          </div>
+          <div class="diagram-card" data-ui>
+            <svg viewBox="0 0 520 300" role="img" aria-label="One person held out, replayed with shipped defaults, defaults pooled from the others, and their own calibration, each scored for misses and false activations.">
+              <defs>
+                <linearGradient id="lane" x1="0" x2="1"><stop offset="0" stop-color="#533afd" stop-opacity=".25"/><stop offset="1" stop-color="#533afd" stop-opacity=".6"/></linearGradient>
+              </defs>
+              <path class="wire" d="M150 150 C 200 150 200 60 250 60" />
+              <path class="wire" d="M150 150 L 250 150" />
+              <path class="wire" d="M150 150 C 200 150 200 240 250 240" />
+              <path class="wire" d="M390 60 C 420 60 420 150 440 150" />
+              <path class="wire" d="M390 150 L 440 150" />
+              <path class="wire" d="M390 240 C 420 240 420 150 440 150" />
+              <path class="pulse" d="M150 150 C 200 150 200 60 250 60" />
+              <path class="pulse p2" d="M150 150 L 250 150" />
+              <path class="pulse p3" d="M150 150 C 200 150 200 240 250 240" />
+              <g class="node hub"><rect x="20" y="122" width="130" height="56" rx="12"/><text x="85" y="146">One person</text><text class="sub" x="85" y="164">held out</text></g>
+              <g class="node"><rect x="250" y="36" width="140" height="48" rx="12"/><text x="320" y="65">Shipped defaults</text></g>
+              <g class="node"><rect x="250" y="126" width="140" height="48" rx="12"/><text x="320" y="155">Pooled from others</text></g>
+              <g class="node own"><rect x="250" y="216" width="140" height="48" rx="12"/><text x="320" y="245">Own calibration</text></g>
+              <g class="node out"><rect x="440" y="118" width="70" height="64" rx="12"/><text x="475" y="146">Miss</text><text x="475" y="164">False</text></g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="closing" id="try">
+      <div class="wrap">
+        <div class="close-inner split">
+          <div>
+          <h2>Calibrate your own hand in about 20 seconds.</h2>
+          <p class="lede">Open the demo, allow the camera, and follow the four poses. Then try pointing, scrolling and dragging with adaptation on and off.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="app.html">Try the demo <span class="arrow" aria-hidden="true"></span></a>
+            <a class="btn btn-ghost btn-lg" href="https://github.com/cwlau77/attune">Read the source</a>
+          </div>
+          </div>
+          <div class="privacy-card" data-ui>
+            <p class="fc-title">What stays on your computer</p>
+            <dl class="fc-rows">
+              <div><dt>Camera video</dt><dd>Never leaves the browser</dd></div>
+              <div><dt>Stored</dt><dd>Hand measurements only</dd></div>
+              <div><dt>Recordings</dt><dd>Asked each time, saved locally</dd></div>
+              <div><dt>Network calls</dt><dd>None</dd></div>
+            </dl>
+          </div>
+        </div>
+      <div class="footer-row">
+        <a class="brand" href="./" aria-label="Attune home">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 5.5C8 5 11.5 8 13.6 11.2"/><path d="M3 18.5C8 19 11.5 16 13.6 12.8"/><circle cx="17.6" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>
+          <span>Attune</span>
+        </a>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="app.html">Demo</a>
+          <a href="app.html#sketch">Sketch mode</a>
+          <a href="#method">Method</a>
+          <a href="https://github.com/cwlau77/attune">Source</a>
+        </nav>
+        <p class="footer-legal">© 2026 Attune. Open source.</p>
+      </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/landing/main.ts"></script>
   </body>
 </html>

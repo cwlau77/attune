@@ -4,6 +4,8 @@
  * the rest of the app — wired only from main.ts, never imported by src/scene/.
  */
 
+import { percentile } from "../tracking/percentile";
+
 export interface PinchSample {
   t: number; // performance.now()
   ratio: number; // raw pinch ratio; only finite samples are recorded
@@ -26,12 +28,6 @@ export interface PinchSample {
 
 const MAX_SAMPLES = 20000;
 const FLICKER_GAP_MS = 250;
-
-function percentile(sortedAsc: number[], p: number): number {
-  if (sortedAsc.length === 0) return NaN;
-  const idx = Math.min(sortedAsc.length - 1, Math.max(0, Math.round((p / 100) * (sortedAsc.length - 1))));
-  return sortedAsc[idx];
-}
 
 interface GroupStats {
   hand: string;
@@ -188,7 +184,7 @@ export class PinchDiagnostics {
         this.flickerCount++;
         const gap = sample.t - this.lastTransitionT;
         console.warn(
-          `[air-draw] pinch flicker: gap ${gap.toFixed(1)}ms, ratios ${this.lastTransitionRatio.toFixed(4)} -> ${sample.ratio.toFixed(4)}, hand ${sample.hand}`,
+          `[attune] pinch flicker: gap ${gap.toFixed(1)}ms, ratios ${this.lastTransitionRatio.toFixed(4)} -> ${sample.ratio.toFixed(4)}, hand ${sample.hand}`,
         );
       }
       this.lastTransitionT = sample.t;
@@ -198,31 +194,40 @@ export class PinchDiagnostics {
   }
 
   stats(): void {
-    console.log("[air-draw] raw:");
+    console.log("[attune] raw:");
     console.table(summarize(this.buffer));
-    console.log("[air-draw] smoothed:");
+    console.log("[attune] smoothed:");
     console.table(summarizeSmoothed(this.buffer));
-    console.log("[air-draw] depth:");
+    console.log("[attune] depth:");
     console.table(summarizeDepth(this.buffer));
-    console.log("[air-draw] fist:");
+    console.log("[attune] fist:");
     console.table(summarizeFist(this.buffer));
   }
 
-  async sample(label: string, durationMs = 3000): Promise<void> {
-    console.log(`[air-draw] measuring ${label} for ${(durationMs / 1000).toFixed(1)}s...`);
+  async sample(label: string, durationMs = 3000) {
+    console.log(`[attune] measuring ${label} for ${(durationMs / 1000).toFixed(1)}s...`);
     const start = performance.now();
     await new Promise<void>((resolve) => setTimeout(resolve, durationMs));
     const end = performance.now();
     const windowSamples = this.buffer.filter((s) => s.t >= start && s.t <= end);
-    console.log(`[air-draw] results for "${label}" (${windowSamples.length} samples):`);
-    console.log("[air-draw] raw:");
-    console.table(summarize(windowSamples));
-    console.log("[air-draw] smoothed:");
-    console.table(summarizeSmoothed(windowSamples));
-    console.log("[air-draw] depth:");
-    console.table(summarizeDepth(windowSamples));
-    console.log("[air-draw] fist:");
-    console.table(summarizeFist(windowSamples));
+    const result = {
+      label,
+      samples: windowSamples.length,
+      raw: summarize(windowSamples),
+      smoothed: summarizeSmoothed(windowSamples),
+      depth: summarizeDepth(windowSamples),
+      fist: summarizeFist(windowSamples),
+    };
+    console.log(`[attune] results for "${label}" (${result.samples} samples):`);
+    console.log("[attune] raw:");
+    console.table(result.raw);
+    console.log("[attune] smoothed:");
+    console.table(result.smoothed);
+    console.log("[attune] depth:");
+    console.table(result.depth);
+    console.log("[attune] fist:");
+    console.table(result.fist);
+    return result;
   }
 
   reset(): void {
