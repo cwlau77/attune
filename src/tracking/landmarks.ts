@@ -16,4 +16,7 @@ export interface HandTracker {
   /** True when the most recent detect() ran detection on a new webcam frame, false when it
    *  returned the cached result. Recording and measurement use only fresh frames. */
   readonly fresh: boolean;
+  /** MediaPipe's metric 3D world landmarks for the most recent detection, or null. Recorded
+   *  only; nothing consumes them yet. Optional so other trackers need not provide them. */
+  readonly world?: Landmark[] | null;
 }

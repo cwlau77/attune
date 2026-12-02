@@ -29,6 +29,7 @@ export async function createHandTracker(): Promise<HandTracker> {
   let lastVideoTime = -1;
   let lastResult: Landmark[] | null = null;
   let lastHandedness: string | null = null;
+  let lastWorld: Landmark[] | null = null;
   let lastAdvanceMs = -1;
   let fresh = false;
 
@@ -50,6 +51,7 @@ export async function createHandTracker(): Promise<HandTracker> {
         }
         lastResult = null;
         lastHandedness = null;
+        lastWorld = null;
         return lastResult;
       }
       lastVideoTime = video.currentTime;
@@ -60,6 +62,7 @@ export async function createHandTracker(): Promise<HandTracker> {
       const hand = result.landmarks[0];
       lastResult = hand && hand.length > 0 ? hand : null;
       lastHandedness = lastResult ? (result.handedness[0]?.[0]?.categoryName ?? null) : null;
+      lastWorld = lastResult ? (result.worldLandmarks[0] ?? null) : null;
       return lastResult;
     },
     get handedness() {
@@ -67,6 +70,9 @@ export async function createHandTracker(): Promise<HandTracker> {
     },
     get fresh() {
       return fresh;
+    },
+    get world() {
+      return lastWorld;
     },
   };
 }

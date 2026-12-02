@@ -15,6 +15,9 @@ export interface RecordedFrame {
   t: number;
   lm?: Landmark[] | null;
   hand?: string | null;
+  /** MediaPipe's metric 3D world landmarks (metres, hand-centred) on fresh frames. Recorded
+   *  so depth-aware calibration methods can be tested on the corpus later; unused today. */
+  w?: Landmark[] | null;
   /** What the live pipeline produced this frame; the reference replay is checked against. */
   input: HandInput;
 }
@@ -24,6 +27,8 @@ export interface Cue {
   t0: number;
   t1: number;
   pose: "open" | "pinch" | "fist";
+  /** What the person was shown, e.g. "Pinch, and move your hand around". */
+  text?: string;
 }
 
 export interface Recording {
@@ -34,6 +39,9 @@ export interface Recording {
   recordedAt: string;
   /** Live thresholds at record time; replay applies them so the gestures resolve the same. */
   thresholds: Record<GestureId, GestureThresholds>;
+  /** Labelled moments, e.g. calibration phase changes. When a recording includes the
+   *  calibration itself, its raw capture can be re-run through any future calibration method. */
+  marks?: { t: number; label: string }[];
   frames: RecordedFrame[];
 }
 
@@ -59,15 +67,26 @@ export class Recorder {
     return this.rec !== null;
   }
 
+  /** `ms` Infinity records until stop(). */
   start(label: string, ms: number, nowMs: number): void {
     this.rec = {
       version: 1,
       label,
       recordedAt: new Date().toISOString(),
       thresholds: { pinch: { ...getThresholds("pinch") }, fist: { ...getThresholds("fist") } },
+      marks: [],
       frames: [],
     };
     this.until = nowMs + ms;
+  }
+
+  mark(nowMs: number, label: string): void {
+    this.rec?.marks!.push({ t: nowMs, label });
+  }
+
+  /** Ends the recording on the next push(), which returns it. */
+  stop(): void {
+    this.until = -Infinity;
   }
 
   /** Call once per render frame while active. Returns the finished recording on the last frame. */
@@ -77,13 +96,18 @@ export class Recorder {
     fresh: boolean,
     hand: string | null,
     input: HandInput,
+    world: Landmark[] | null = null,
   ): Recording | null {
     if (!this.rec) return null;
     const frame: RecordedFrame = { t: nowMs, input: snapshot(input) };
     if (fresh || landmarks === null) {
       frame.lm = landmarks;
       frame.hand = hand;
+      if (world) frame.w = world;
     }
+    // Thresholds can change mid-recording when it includes calibration; replay needs the
+    // ones live at the END (the task part), and the marks say when they changed.
+    this.rec.thresholds = { pinch: { ...getThresholds("pinch") }, fist: { ...getThresholds("fist") } };
     this.rec.frames.push(frame);
     if (nowMs < this.until) return null;
     const done = this.rec;
@@ -99,6 +123,7 @@ export class ReplayTracker implements HandTracker {
   private offset = NaN;
   private last: Landmark[] | null = null;
   private lastHand: string | null = null;
+  private lastWorld: Landmark[] | null = null;
   private wasFresh = false;
   jitter: Jitter | null = null;
 
@@ -127,6 +152,7 @@ export class ReplayTracker implements HandTracker {
       if (f.lm !== undefined) {
         this.last = f.lm;
         this.lastHand = f.hand ?? null;
+        this.lastWorld = f.w ?? null;
         this.wasFresh = true;
       }
     }
@@ -141,6 +167,10 @@ export class ReplayTracker implements HandTracker {
 
   get fresh(): boolean {
     return this.wasFresh;
+  }
+
+  get world(): Landmark[] | null {
+    return this.last ? this.lastWorld : null;
   }
 }
 
@@ -177,7 +207,9 @@ const TIP_TOLERANCE = 1e-3;
 /** Done-when check 1: replay reproduces the live HandInput sequence. */
 export function verifyReplay(rec: Recording): boolean {
   const out = replayOffline(rec);
-  const t0 = rec.frames[0]?.t ?? 0;
+  // A recording that includes calibration ran on other thresholds until it ended; compare after.
+  const calibEnd = rec.marks?.filter((m) => m.label === "calibration end").at(-1)?.t;
+  const t0 = calibEnd ?? rec.frames[0]?.t ?? 0;
   let compared = 0;
   let mismatches = 0;
   rec.frames.forEach((f, i) => {

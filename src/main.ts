@@ -143,6 +143,8 @@ async function boot(): Promise<void> {
   const diagEnabled = new URLSearchParams(window.location.search).has("diag");
   const diagnostics = diagEnabled ? new PinchDiagnostics() : null;
   let testPanel: ReturnType<typeof initTestPanel> | null = null;
+  let calibrationDone: (() => void) | null = null;
+  let lastCalibPhase = "";
   // ?diag only: a recording can stand in for the webcam tracker mid-session.
   const replay = diagnostics ? new ReplayTracker() : null;
   const recorder = diagnostics ? new Recorder() : null;
@@ -163,7 +165,14 @@ async function boot(): Promise<void> {
     };
     console.log("[attune] calibration: attuneCalib.verify()");
     (window as any).attuneAdapt = { verify: verifyAdapt, profile: currentProfile };
-    testPanel = initTestPanel(diagnostics, recorder!, replay!);
+    testPanel = initTestPanel(diagnostics, recorder!, replay!, {
+      // Full calibration, resolved when it ends (completed or skipped).
+      calibrate: () =>
+        new Promise<void>((resolve) => {
+          calibrationDone = resolve;
+          calibration.start();
+        }),
+    });
   }
 
   initControls({
@@ -218,7 +227,7 @@ async function boot(): Promise<void> {
     const source = replay?.loaded ? replay : tracker;
     const landmarks = source.detect(video, now);
     const input = handInput.update(landmarks, now);
-    const recorded = recorder?.push(now, landmarks, source.fresh, source.handedness, input);
+    const recorded = recorder?.push(now, landmarks, source.fresh, source.handedness, input, source.world ?? null);
     if (recorded) testPanel?.onRecorded(recorded);
 
     if (sketch) {
@@ -238,7 +247,14 @@ async function boot(): Promise<void> {
     const wasCalibrating = calibration.isActive;
     const calibState = calibration.update(landmarks, input, now, source.fresh);
     calibrationUI.render(calibState);
+    // Phase marks let a recording that includes calibration be cut into its raw captures.
+    const phase = calibration.isActive ? `calibration ${calibState.phase}` : "";
+    if (phase && phase !== lastCalibPhase) recorder?.mark(now, phase);
+    lastCalibPhase = phase;
     if (wasCalibrating && !calibration.isActive) {
+      recorder?.mark(now, "calibration end");
+      calibrationDone?.();
+      calibrationDone = null;
       refreshCalibrationOffer();
       control.refreshProfile();
       suppressDraw = true;

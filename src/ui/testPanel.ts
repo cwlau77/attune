@@ -16,7 +16,12 @@ const RECORD_MS = 10000;
 
 /** ?diag-only panel: live signal lights, the calibration checks, and record/replay, so
  *  nobody has to paste console commands. */
-export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay: ReplayTracker) {
+export function initTestPanel(
+  diag: PinchDiagnostics,
+  recorder: Recorder,
+  replay: ReplayTracker,
+  hooks: { calibrate: () => Promise<void> },
+) {
   const panel = document.createElement("aside");
   panel.id = "test-panel";
   panel.innerHTML = `<details><summary>Researcher tools</summary><div class="drawer">
@@ -87,13 +92,14 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
   // positions only, never video, and it stays on this computer unless the user shares it.
   let last: Recording | null = null;
   const record = (label = "session", ms = RECORD_MS) => {
+    const what = Number.isFinite(ms) ? `${ms / 1000} seconds of hand movement` : "calibration and a 30-second task";
     const ok = confirm(
-      `Record ${ms / 1000} seconds of hand movement?\n\nOnly hand landmark positions are saved, ` +
+      `Record ${what}?\n\nOnly hand landmark positions are saved, ` +
         "as a file downloaded to this computer. No video or images.",
     );
     if (!ok) return;
     recorder.start(label, ms, performance.now());
-    status.textContent = `Recording ${ms / 1000}s… move normally.`;
+    status.textContent = Number.isFinite(ms) ? `Recording ${ms / 1000}s… move normally.` : "Recording… calibrate first.";
   };
   const load = (rec: Recording) => {
     last = rec;
@@ -129,8 +135,9 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
     status.textContent = `Replay ${a ? "PASS" : "FAIL"} · Jitter ${b ? "PASS" : "FAIL"} (details in console)`;
   });
 
-  // Scripted task: big on-screen cues, recorded with the cue times for the benchmark.
-  const CUE_TEXT: Record<Cue["pose"], string> = { open: "Open hand", pinch: "Pinch", fist: "Fist" };
+  // Scripted task: calibration, then big on-screen cues, all in ONE recording. Including the
+  // calibration keeps its raw capture in the corpus, so any future calibration method can be
+  // re-run on the same people; the cue times are what the benchmark scores.
   const cueEl = document.createElement("div");
   cueEl.id = "task-cue";
   cueEl.hidden = true;
@@ -139,22 +146,24 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
   const recordTask = async () => {
     const id = prompt("Participant ID (e.g. P01 — no names):")?.trim();
     if (!id) return;
-    const total = TASK_SCRIPT.reduce((a, s) => a + s.ms, 0);
     const before = recorder.active;
-    record(`task-${id}`, total);
+    record(`task-${id}`, Infinity);
     if (before || !recorder.active) return; // declined consent
+    await hooks.calibrate();
+    status.textContent = "Recording the task… follow the cues.";
     pendingCues = [];
     let t = performance.now();
     for (const step of TASK_SCRIPT) {
-      pendingCues.push({ t0: t, t1: t + step.ms, pose: step.pose });
-      cueEl.textContent = CUE_TEXT[step.pose];
+      pendingCues.push({ t0: t, t1: t + step.ms, pose: step.pose, text: step.text });
+      cueEl.textContent = step.text;
       cueEl.hidden = false;
       await new Promise((r) => setTimeout(r, step.ms));
       t += step.ms;
     }
     cueEl.hidden = true;
+    recorder.stop();
   };
-  button("bench", "Record task", recordTask);
+  button("bench", "Record calibration + task", recordTask);
 
   const benchFiles = panel.querySelector<HTMLInputElement>("input[data-bench]")!;
   benchFiles.onchange = async () => {
@@ -166,8 +175,9 @@ export function initTestPanel(diag: PinchDiagnostics, recorder: Recorder, replay
       console.table(
         report.people.map((p) => ({
           person: p.person,
-          "shipped miss": p.shipped.miss, "shipped false": p.shipped.falseActivation,
-          "own miss": p.own.miss, "own false": p.own.falseActivation,
+          "shipped miss": p.shipped.miss, "shipped false": p.shipped.falseActivation, "shipped flicker": p.shipped.flicker,
+          "own miss": p.own.miss, "own false": p.own.falseActivation, "own flicker": p.own.flicker,
+          "own engage ms": p.own.engageMs,
           "pooled miss": p.pooled?.miss ?? NaN, "pooled false": p.pooled?.falseActivation ?? NaN,
         })),
       );
