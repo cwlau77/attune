@@ -7,6 +7,8 @@ import { GESTURES } from "./descriptors";
 import { summarize, derive, validate, MIN_SEPARATION, MIN_PRESENCE } from "./derive";
 import { saveGesture, markSkipped } from "./storage";
 import type { Point } from "./motion";
+import { median } from "../median";
+import { PINCH_MEDIAN_WINDOW } from "../../config";
 import { tipPoint, summarizeStill, summarizeSweep, saveMotion, MAX_STILL_P95, MIN_REACH_W, MIN_REACH_H } from "./motion";
 
 /** Intro and hold window length, wall-clock, sampling FRESH webcam frames only. It used to
@@ -25,8 +27,15 @@ const READY_MS = 500;
 /** Hold-still and sweep durations, in wall-clock time over fresh webcam frames. */
 const STILL_MS = 3000;
 const SWEEP_MS = 5000;
+/** Out of the pose for less than this still counts as in it, before and during a window. */
+const POSE_GRACE_MS = 250;
+/** Waiting this long for a pinch or fist that never reads as one shows the step's hint. */
+const STUCK_MS = 6000;
+const LOST = "I lost sight of your hand — keep it in view of the camera.";
 
 export type Phase = "intro" | "hold" | "tryIt" | "still" | "sweep" | "done";
+type CapturePhase = Exclude<Phase, "tryIt" | "done">;
+const CAPTURE_MS: Record<CapturePhase, number> = { intro: HOLD_MS, hold: HOLD_MS, still: STILL_MS, sweep: SWEEP_MS };
 
 /** UI-shaped by design: ui/calibration.ts renders this without ever touching landmarks,
  *  the same split HandInputSource keeps. */
@@ -67,6 +76,18 @@ export class CalibrationSession {
   private windowStart = 0;
   /** When the hand most recently entered the pose; 0 when it is out of it. */
   private readySince = 0;
+  /** Last frame the hand was in the pose; brief gaps under POSE_GRACE_MS are bridged. */
+  private lastInPose = 0;
+  /** When this phase started waiting for the pose; drives the stuck hint. */
+  private waitSince = 0;
+  /** Per gesture, the ratio a hold must read below to count as "in the pose": this person's
+   *  intro open-hand median ÷ MIN_SEPARATION. Set once when the intro finishes. */
+  private poseLimit = new Map<GestureId, number>();
+  /** Last few raw ratios per gesture, every render frame, cleared when the hand is lost:
+   *  the same median filter the detectors threshold on, so calibration measures the signal
+   *  its thresholds will be applied to. Raw samples let one tracking glitch (a pinch that
+   *  reads open for a frame) into the closed distribution and fail the hold as "unsteady". */
+  private recent = new Map<GestureId, number[]>();
   private tryItDeadline = 0;
   /** A try-it only counts once a NON-fired frame has been seen since entering the phase.
    *  Without it the pose held through the capture window is still held on the next frame,
@@ -89,7 +110,6 @@ export class CalibrationSession {
    *  just one, which is what happens to every existing user when a gesture is added. */
   start(only?: GestureId): void {
     this.active = true;
-    this.phase = "intro";
     const onlyIndex = only ? GESTURES.findIndex((g) => g.id === only) : -1;
     this.queue = onlyIndex >= 0 ? [onlyIndex] : GESTURES.map((_, i) => i);
     this.fullRun = onlyIndex < 0;
@@ -99,7 +119,8 @@ export class CalibrationSession {
     this.error = null;
     this.open.clear();
     for (const g of GESTURES) this.open.set(g.id, []);
-    this.resetWindow();
+    this.poseLimit.clear();
+    this.enter("intro");
   }
 
   skip(): void {
@@ -120,6 +141,14 @@ export class CalibrationSession {
     this.framesSeen = 0;
     this.windowStart = 0;
     this.readySince = 0;
+    this.lastInPose = 0;
+  }
+
+  /** Moves to a phase with a fresh window. The error is left for the caller to set. */
+  private enter(phase: Phase): void {
+    this.phase = phase;
+    this.waitSince = 0;
+    this.resetWindow();
   }
 
   /** Restores the thresholds that were live before a failed try-it. */
@@ -130,128 +159,141 @@ export class CalibrationSession {
     this.previous = null;
   }
 
-  /** Gate before every capture window: true while still waiting for the hand to have been
-   *  in the pose for READY_MS. Starts the window the moment it has. */
-  private waiting(inPose: boolean, nowMs: number): boolean {
-    if (!inPose) this.readySince = 0;
-    else if (this.readySince === 0) this.readySince = nowMs;
-    if (!inPose || nowMs - this.readySince < READY_MS) return true;
-    this.windowStart = nowMs;
-    return false;
+  /** Is the hand in this phase's pose? Needs no thresholds: a hold compares against this
+   *  person's own open-hand median from the intro; hold-still only needs an open hand. */
+  private inPose(landmarks: Landmark[] | null, input: HandInput): boolean {
+    if (landmarks === null) return false;
+    if (this.phase === "hold") return this.smoothed(this.current()) < this.poseLimit.get(this.current().id)!;
+    if (this.phase === "still") return !input.pinching && !input.erasing;
+    return true;
   }
 
-  /** `fresh` is false when the tracker returned cached landmarks; the still and sweep
-   *  captures measure position, so they sample fresh frames only. */
+  /** `fresh` is false when the tracker returned cached landmarks; captures sample fresh
+   *  frames only, so each webcam frame counts once. */
   update(landmarks: Landmark[] | null, input: HandInput, nowMs: number, fresh = true): CalibrationState {
     if (!this.active) return IDLE;
-
-    const g = this.current();
     const present = landmarks !== null;
+    for (const g of GESTURES) {
+      const w = this.recent.get(g.id) ?? [];
+      if (landmarks) w.push(g.ratio(landmarks));
+      else w.length = 0;
+      if (w.length > PINCH_MEDIAN_WINDOW) w.shift();
+      this.recent.set(g.id, w);
+    }
+    if (this.phase === "tryIt") return this.tryIt(present, input, nowMs);
+    if (this.phase === "done") return this.snapshot(present, 0);
 
-    if (this.phase === "still" || this.phase === "sweep") {
-      if (this.windowStart === 0 && this.waiting(present, nowMs)) return this.snapshot(present, 0, true);
-      if (fresh) {
-        this.framesSeen++;
-        if (landmarks) this.points.push(tipPoint(landmarks));
+    // In the pose, give or take one noisy frame. Without the grace a single impulsive ratio
+    // (the pinch ratio spikes when tracking wobbles) restarted the READY_MS wait, which is
+    // what made captures feel random about when they began.
+    if (this.inPose(landmarks, input)) this.lastInPose = nowMs;
+    const holding = this.lastInPose > 0 && nowMs - this.lastInPose <= POSE_GRACE_MS;
+
+    if (this.windowStart === 0) {
+      if (this.waitSince === 0) this.waitSince = nowMs;
+      if (!holding) {
+        this.readySince = 0;
+        // A hand that never reaches the pose used to wait forever with no reason given.
+        if (this.phase === "hold" && present && nowMs - this.waitSince > STUCK_MS) this.error = this.current().separationHint;
+        return this.snapshot(present, 0, true);
       }
-      const duration = this.phase === "still" ? STILL_MS : SWEEP_MS;
-      const progress = (nowMs - this.windowStart) / duration;
-      if (progress >= 1) this.finishMotion();
-      return this.snapshot(present, progress);
+      if (this.readySince === 0) this.readySince = nowMs;
+      if (nowMs - this.readySince < READY_MS) return this.snapshot(present, 0, true);
+      this.windowStart = nowMs;
+    } else if (!holding && this.phase !== "sweep") {
+      // Left the pose mid-window: start over quietly rather than measure the transition and
+      // fail 1.5s later. The sweep is exempt: it moves to the frame's edges by design.
+      this.resetWindow();
+      return this.snapshot(present, 0, true);
     }
 
-    if (this.phase === "intro" || this.phase === "hold") {
-      if (this.windowStart === 0) {
-        const inPose =
-          landmarks !== null &&
-          (this.phase === "intro" ||
-            g.ratio(landmarks) < summarize([], this.open.get(g.id)!).openP50 / MIN_SEPARATION);
-        if (this.waiting(inPose, nowMs)) return this.snapshot(present, 0, true);
-      }
-      if (fresh) {
-        this.framesSeen++;
-        if (landmarks) {
-          if (this.phase === "intro") {
-            for (const other of GESTURES) this.open.get(other.id)!.push(other.ratio(landmarks));
-          } else {
-            this.closed.push(g.ratio(landmarks));
-          }
-        }
-      }
-      const collected = this.phase === "intro" ? this.open.get(g.id)!.length : this.closed.length;
-      const progress = (nowMs - this.windowStart) / HOLD_MS;
-
-      if (progress >= 1) {
-        if (this.phase === "intro") {
-          const presence = this.framesSeen > 0 ? collected / this.framesSeen : 0;
-          if (presence < MIN_PRESENCE || collected < MIN_WINDOW_SAMPLES) {
-            this.error = "I lost sight of your hand — keep it in view of the camera.";
-            for (const other of GESTURES) this.open.set(other.id, []);
-            this.resetWindow();
-          } else {
-            this.error = null;
-            this.phase = "hold";
-            this.resetWindow();
-          }
-        } else {
-          this.finishHold(g, nowMs);
-        }
-      }
-      return this.snapshot(present, progress);
+    if (fresh) {
+      this.framesSeen++;
+      if (landmarks) this.sample(landmarks);
     }
+    const progress = (nowMs - this.windowStart) / CAPTURE_MS[this.phase];
+    if (progress >= 1) this.finishWindow(nowMs);
+    return this.snapshot(present, progress);
+  }
 
-    if (this.phase === "tryIt") {
-      // Guard: in a closed fist the thumb crosses the curled fingers, so a hand can read
-      // as a fist while trying to pinch — and fist takes strict precedence, so the pinch
-      // never surfaces. Report that specifically rather than as a generic non-fire.
-      if (g.id === "pinch" && input.erasing) {
-        this.rollback();
-        this.guardTrips++;
-        if (this.guardTrips >= 2 && this.queue.length > 1) {
-          // ROTATE, do not keep retrying. HandInputSource feeds the pinch detector null
-          // while erasing, so a hand that reads as a fist under the DEFAULT fist
-          // threshold can never make input.pinching true: capture, abort, capture,
-          // abort, forever. The only exit would be Skip, which leaves the user on the
-          // defaults that already do not work for them — precisely the population this
-          // feature exists to serve. Calibrating their fist first lifts the fist
-          // threshold off their resting hand, after which pinch becomes reachable.
-          this.lastIndex = this.queue[0];
-          this.queue.push(this.queue.shift()!);
-          this.guardTrips = 0;
-          this.error =
-            "Your hand keeps reading as a closed fist, so let's set up the fist first — we'll come back to the pinch.";
-        } else {
-          this.error =
-            "Your hand is reading as a closed fist. Open it, then pinch just thumb and index finger.";
-        }
-        this.phase = "hold";
-        this.resetWindow();
-        return this.snapshot(present, 0);
-      }
+  private smoothed(g: CalibratableGesture): number {
+    return median(this.recent.get(g.id)!);
+  }
 
-      const fired = g.fired(input);
-      if (!fired) this.tryItArmed = true;
+  private sample(landmarks: Landmark[]): void {
+    if (this.phase === "intro") for (const g of GESTURES) this.open.get(g.id)!.push(this.smoothed(g));
+    else if (this.phase === "hold") this.closed.push(this.smoothed(this.current()));
+    else this.points.push(tipPoint(landmarks));
+  }
 
-      if (fired && this.tryItArmed) {
-        this.previous = null;
-        saveGesture(g.id, {
-          ratioVersion: g.ratioVersion,
-          thresholds: { ...getThresholds(g.id) },
-          summary: summarize(this.closed, this.open.get(g.id)!),
-        });
-        this.advance();
-      } else if (nowMs > this.tryItDeadline) {
-        // Also the exit for a pose held unbroken from the capture window: never armed,
-        // so it never accepts, and the timeout sends it back for a fresh measurement.
-        console.warn(`[attune] calibration ${g.id} try-it timed out (armed ${this.tryItArmed})`);
-        this.rollback();
-        this.error = "That didn't register — let's measure it again.";
-        this.phase = "hold";
-        this.resetWindow();
+  private finishWindow(nowMs: number): void {
+    this.waitSince = 0; // the stuck hint counts from the last finished window
+    if (this.phase === "intro") this.finishIntro();
+    else if (this.phase === "hold") this.finishHold(this.current(), nowMs);
+    else this.finishMotion();
+  }
+
+  private finishIntro(): void {
+    const collected = this.open.get(GESTURES[0].id)!.length;
+    const presence = this.framesSeen > 0 ? collected / this.framesSeen : 0;
+    if (presence < MIN_PRESENCE || collected < MIN_WINDOW_SAMPLES) {
+      this.error = LOST;
+      for (const g of GESTURES) this.open.set(g.id, []);
+      this.resetWindow();
+      return;
+    }
+    for (const g of GESTURES) this.poseLimit.set(g.id, summarize([], this.open.get(g.id)!).openP50 / MIN_SEPARATION);
+    this.enter("hold");
+  }
+
+  private tryIt(present: boolean, input: HandInput, nowMs: number): CalibrationState {
+    const g = this.current();
+    // Guard: in a closed fist the thumb crosses the curled fingers, so a hand can read
+    // as a fist while trying to pinch — and fist takes strict precedence, so the pinch
+    // never surfaces. Report that specifically rather than as a generic non-fire.
+    if (g.id === "pinch" && input.erasing) {
+      this.rollback();
+      this.guardTrips++;
+      if (this.guardTrips >= 2 && this.queue.length > 1) {
+        // ROTATE, do not keep retrying. HandInputSource feeds the pinch detector null
+        // while erasing, so a hand that reads as a fist under the DEFAULT fist
+        // threshold can never make input.pinching true: capture, abort, capture,
+        // abort, forever. The only exit would be Skip, which leaves the user on the
+        // defaults that already do not work for them — precisely the population this
+        // feature exists to serve. Calibrating their fist first lifts the fist
+        // threshold off their resting hand, after which pinch becomes reachable.
+        this.lastIndex = this.queue[0];
+        this.queue.push(this.queue.shift()!);
+        this.guardTrips = 0;
+        this.enter("hold");
+        this.error =
+          "Your hand keeps reading as a closed fist, so let's set up the fist first — we'll come back to the pinch.";
+      } else {
+        this.enter("hold");
+        this.error = "Your hand is reading as a closed fist. Open it, then pinch just thumb and index finger.";
       }
       return this.snapshot(present, 0);
     }
 
+    const fired = g.fired(input);
+    if (!fired) this.tryItArmed = true;
+
+    if (fired && this.tryItArmed) {
+      this.previous = null;
+      saveGesture(g.id, {
+        ratioVersion: g.ratioVersion,
+        thresholds: { ...getThresholds(g.id) },
+        summary: summarize(this.closed, this.open.get(g.id)!),
+      });
+      this.advance();
+    } else if (nowMs > this.tryItDeadline) {
+      // Also the exit for a pose held unbroken from the capture window: never armed,
+      // so it never accepts, and the timeout sends it back for a fresh measurement.
+      console.warn(`[attune] calibration ${g.id} try-it timed out (armed ${this.tryItArmed})`);
+      this.rollback();
+      this.enter("hold");
+      this.error = "That didn't register — let's measure it again.";
+    }
     return this.snapshot(present, 0);
   }
 
@@ -272,7 +314,7 @@ export class CalibrationSession {
     }
 
     if (failure === "presence") {
-      this.error = "I lost sight of your hand — keep it in view of the camera.";
+      this.error = LOST;
       this.resetWindow();
       return;
     }
@@ -292,7 +334,7 @@ export class CalibrationSession {
     this.previous = { ...getThresholds(g.id) };
     setThresholds(g.id, t);
     this.error = null;
-    this.phase = "tryIt";
+    this.enter("tryIt");
     // The hold pose is still being held on the next frame; require a release first.
     this.tryItArmed = false;
     this.tryItDeadline = nowMs + TRY_IT_TIMEOUT_MS;
@@ -305,8 +347,7 @@ export class CalibrationSession {
     if (this.queue.length === 0) {
       if (this.fullRun) {
         this.error = null;
-        this.phase = "still";
-        this.resetWindow();
+        this.enter("still");
         return;
       }
       this.phase = "done";
@@ -314,14 +355,13 @@ export class CalibrationSession {
       return;
     }
     this.error = null;
-    this.phase = "hold";
-    this.resetWindow();
+    this.enter("hold");
   }
 
   private finishMotion(): void {
     const presence = this.framesSeen > 0 ? this.points.length / this.framesSeen : 0;
     if (presence < MIN_PRESENCE || this.points.length < 10) {
-      this.error = "I lost sight of your hand — keep it in view of the camera.";
+      this.error = LOST;
       this.resetWindow();
       return;
     }
@@ -335,8 +375,7 @@ export class CalibrationSession {
       }
       this.stillResult = s;
       this.error = null;
-      this.phase = "sweep";
-      this.resetWindow();
+      this.enter("sweep");
       return;
     }
     const reach = summarizeSweep(this.points);
