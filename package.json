@@ -1,20 +1,31 @@
 {
   "name": "attune",
   "version": "1.0.0",
-  "description": "Hand input that adapts to you: webcam hand tracking that measures how your hand moves and tunes touchless control to it.",
-  "main": "index.js",
+  "private": true,
+  "description": "Per-person calibration for webcam hand-gesture input: measures how one person pinches, makes a fist, holds still and reaches, then fits gesture thresholds, smoothing and target size to them.",
+  "keywords": [
+    "mediapipe",
+    "hand-tracking",
+    "gesture",
+    "calibration",
+    "webcam",
+    "accessibility-research",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cwlau77/attune.git"
+  },
+  "license": "UNLICENSED",
   "type": "module",
-  "directories": {
-    "doc": "docs"
+  "engines": {
+    "node": ">=20"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.0.1",
     "lenis": "^1.3.27",

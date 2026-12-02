@@ -11,9 +11,9 @@ export const VIDEO_HEIGHT = 480;
  */
 export const LANDMARK_ASPECT = VIDEO_WIDTH / VIDEO_HEIGHT;
 
-/** MediaPipe asset paths (served from public/). */
-export const WASM_PATH = "/wasm";
-export const MODEL_PATH = "/models/hand_landmarker.task";
+/** MediaPipe asset paths in public/, relative to the site's base URL (see handTracker.ts). */
+export const WASM_PATH = "wasm";
+export const MODEL_PATH = "models/hand_landmarker.task";
 
 /**
  * Chrome-on-macOS only (spec §4), so this is hardcoded rather than detected.

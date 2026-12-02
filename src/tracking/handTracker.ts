@@ -1,5 +1,9 @@
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import { WASM_PATH, MODEL_PATH, DELEGATE, STALE_FRAME_TIMEOUT_MS } from "../config";
+
+/** Vite's base URL ("/" by default), so a build served under a subpath still finds the assets.
+ *  Kept out of config.ts: the core must not depend on Vite. */
+const BASE = import.meta.env.BASE_URL;
 import { ERROR_MESSAGES } from "../ui/errorDisplay";
 import type { HandTracker, Landmark } from "./landmarks";
 
@@ -13,9 +17,9 @@ export class TrackerError extends Error {}
 export async function createHandTracker(): Promise<HandTracker> {
   let landmarker: HandLandmarker;
   try {
-    const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
+    const vision = await FilesetResolver.forVisionTasks(BASE + WASM_PATH);
     landmarker = await HandLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_PATH, delegate: DELEGATE },
+      baseOptions: { modelAssetPath: BASE + MODEL_PATH, delegate: DELEGATE },
       runningMode: "VIDEO",
       numHands: 1,
     });
