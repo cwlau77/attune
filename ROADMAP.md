@@ -15,7 +15,6 @@ The project is past the build stage and into the evidence stage. Most of what's 
 | M3 | **Run the benchmark on that corpus** and report the miss rate, false activations, flicker and engage time under the shipped, pooled and own thresholds, with N and 95% intervals. | Human (the runner is built) | This is the headline result. Report it whatever it shows (kill criterion K2). |
 | M4 | **Write up the case study:** problem, method, both baselines, results with CIs and N, limitations and prior art. It must also cover the negative result if a kill criterion trips. | Build | Without it the project has no finished output, and the README's "no results yet" stays true. |
 | M5 | **Record a 20–30 s screen capture of a real hand calibrating and pointing**, for the README and the landing page. | Human | The current images are rendered product UI. A real hand is the most convincing evidence the project can show. |
-| M6 | **Run the Sketch-mode regression check** after the calibration changes: draw, erase, undo and orbit, unchanged. | Human | Sketch is frozen, and any behaviour change there is a kill criterion (K6). |
 
 ## Should have: worth doing once the musts are in
 
@@ -27,9 +26,8 @@ The project is past the build stage and into the evidence stage. Most of what's 
 | S4 | **Auto-tune the One Euro filter** (`minCutoff` and `beta`) from the hold-still and sweep captures. | Build | Today's rules are linear hypotheses. Needs M2's still/sweep recordings to fit. |
 | S5 | **Warn when calibrating with the non-dominant hand.** One calibration is applied to both hands, so the other hand can end up worse than the defaults. | Build | Accepted limitation today; the warning is cheap. |
 | S6 | **A desk check for the calibration flow itself:** a synthetic hand driving `CalibrationSession` through every phase, with tracking glitches. | Build | Done once by hand during the 2026-12 fix; worth keeping as a `verify*` check like the others, without touching the person's saved profile. |
-| S7 | **Load Three.js only in Sketch mode** (dynamic import). | Build | The app bundle is about 790 kB, mostly Three.js, which Control mode never renders. |
-| S8 | **A results screen after calibration** showing what was set (in plain terms, never as clinical numbers), with *redo one step*. | Build | Right now the only place to see it is the sidebar profile card. |
-| S9 | **Publish the core to npm.** | Human decision, then Build | It would need tests, which this repo deliberately doesn't have. That's an open decision, not a default. |
+| S7 | **A results screen after calibration** showing what was set (in plain terms, never as clinical numbers), with *redo one step*. | Build | Right now the only place to see it is the sidebar profile card. |
+| S8 | **Publish the core to npm.** | Human decision, then Build | It would need tests, which this repo deliberately doesn't have. That's an open decision, not a default. |
 
 ## Done
 
@@ -40,6 +38,7 @@ The project is past the build stage and into the evidence stage. Most of what's 
 - Control surface: ISO 9241-9 pointing, scroll and drag, counterbalanced study, JSON export.
 - Reusable core (`src/core.ts`) with an enforced module boundary.
 - Landing page and app design system.
+- Sketch mode (the original 3D air-drawing app) and Three.js removed; the app bundle went from about 790 kB to 203 kB (2026-12-02).
 - MIT license, and a public demo on Vercel: https://attune-eight-amber.vercel.app (2026-12-02).
 - 2026-12: calibration captures start and finish predictably. They sample the median-filtered ratio, bridge single-frame glitches, restart quietly when the hand leaves the pose, and show a hint when a pose never registers.
 
@@ -48,4 +47,3 @@ The project is past the build stage and into the evidence stage. Most of what's 
 - **An on-screen keyboard, word prediction, or control of the whole computer.** Free OS tools already do this better, and with Attune you can only control its own page.
 - **Any condition names, diagnosis, screening or tremor-frequency output.** Attune describes how a hand moves, never why.
 - **Using depth.** Depth from apparent palm width is the least precise signal in the system, so nothing in Attune depends on it.
-- **New Sketch-mode features.** Sketch mode is frozen.

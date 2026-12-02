@@ -9,43 +9,20 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="stage">
-      <!-- Mirroring convention: the video is mirrored via CSS transform: scaleX(-1);
-           the overlay canvas is mirrored identically; the scene mapping compensates
-           with x_scene = (0.5 - lm.x) * SCENE_WIDTH. -->
-      <video id="video" autoplay playsinline muted></video>
-      <canvas id="overlay"></canvas>
-      <canvas id="scene"></canvas>
-      <div id="error" hidden></div>
-      <div id="calibration" role="dialog" aria-modal="false" aria-labelledby="calib-title" aria-describedby="calib-instruction" hidden>
-        <div id="calib-panel">
-          <h2 id="calib-title"></h2>
-          <p id="calib-instruction"></p>
-          <div id="calib-progress"><span id="calib-bar"></span></div>
-          <p id="calib-ready" hidden>Waiting for you to get into position…</p>
-          <p id="calib-error" role="alert" hidden></p>
-          <p id="calib-nohand" hidden>No hand detected</p>
-          <button id="calib-skip">Skip for now</button>
-        </div>
-      </div>
-      <div id="controls">
-        <div class="cluster" id="cluster-tools">
-          <span id="swatches"></span>
-          <span id="sizes"></span>
-        </div>
-        <div class="cluster" id="cluster-history">
-          <button id="undo">Undo</button>
-          <button id="clear">Clear all</button>
-        </div>
-        <div class="cluster" id="cluster-view">
-          <button id="reset-view">Reset view</button>
-          <button id="toggle-debug">Debug: on</button>
-        </div>
-        <div class="cluster" id="cluster-setup">
-          <button id="calibrate">Calibrate</button>
-          <a class="mode-link" data-to="sketch" href="#sketch">Sketch</a>
-          <a class="mode-link" data-to="control" href="#">Control</a>
-        </div>
+    <!-- Mirroring convention: the video and overlay are mirrored in CSS, so landmark x maps
+         straight onto the picture; HandInput.tip compensates with x = (0.5 - lm.x) * SCENE_WIDTH. -->
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div id="error" hidden></div>
+    <div id="calibration" role="dialog" aria-modal="false" aria-labelledby="calib-title" aria-describedby="calib-instruction" hidden>
+      <div id="calib-panel">
+        <h2 id="calib-title"></h2>
+        <p id="calib-instruction"></p>
+        <div id="calib-progress"><span id="calib-bar"></span></div>
+        <p id="calib-ready" hidden>Waiting for you to get into position…</p>
+        <p id="calib-error" role="alert" hidden></p>
+        <p id="calib-nohand" hidden>No hand detected</p>
+        <button id="calib-skip">Skip for now</button>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
